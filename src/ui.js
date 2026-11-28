@@ -6809,7 +6809,8 @@ const SET_OK = { bo: [0, 1, 2], pi: [0, 8, 16, 32], piRpc: [0, 1], qeq: [0, 10, 
   fov3: [30, 40, 55, 70], proj3: ['persp', 'ortho'], fog3: ['off', 'low', 'normal', 'high'], box3: ['grid', 'edges', 'off'], lbl3: ['front', 'all'], orbit3: [0.5, 1, 2], spin3: [0, 6, 18] };
 const FOG3 = { off: 0, low: 0.3, normal: 0.55, high: 0.8 }; // (how far the farthest atoms fade toward the background)
 Object.assign(SET_DEF, { metal: 0 }); SET_OK.metal = [0, 1]; // (Experimental: bond orders for metals, 1.25)
-Object.assign(SET_DEF, { xq: 1 }); SET_OK.xq = [1, 2]; // (Experimental: the quantum bonds' method, GFN1-xTB or GFN2-xTB, 1.26)
+Object.assign(SET_DEF, { xq: 1 }); SET_OK.xq = [1, 2, 5]; // (5: exact, full CI, 1.39.6)
+ // (Experimental: the quantum bonds' method, GFN1-xTB or GFN2-xTB, 1.26)
 Object.assign(SET_DEF, { xqs: 1 }); SET_OK.xqs = [0, 1]; // (Experimental: the quantum bonds' spins, paired or polarized, 1.26; Polarized normal since the spin-branch books were fixed: the owner, 2026-11-05)
 Object.assign(SET_DEF, { lps: 0, sigh: 0, pis: 0 }); SET_OK.lps = [0, 1]; SET_OK.sigh = [0, 1]; SET_OK.pis = [0, 1]; SET_DEF.pold = 0; SET_OK.pold = [0, 1]; // (Experimental: directional forces, 1.26: sites.js)
 Object.assign(SET_DEF, { rpExo: false }); // (Experimental → Realistic particles: exotic atoms as real atoms, 1.27: hep.js RP)
@@ -6830,6 +6831,7 @@ Object.assign(SET_DEF, { xgrav: 0, xgk: 0, xrad: false, xbi: false, xspin: 0, xn
    player leaves them (expFree). */
 const SET_ON = ['rpPs', 'rpMu', 'rpExo', 'rpRes', 'rpNuc', 'rpExm', 'rpAq', 'xbi', 'xrad'];
 for (const k of SET_ON) SET_DEF[k] = true;
+SET_DEF.real = false; // (Experimental → Maximum realism, 1.39.6 item 121)
 Object.assign(SET_OK, { xgrav: [0, 1, 2], xgk: [0, 24, 30, 33, 36], xspin: [0, 1, 2], xnu: [0, 1, 16, 18, 20] });
 const SET = Object.assign({}, SET_DEF);
 const SET_EXP = ['dtMax', 'resBig', 'inc', 'rc', 'qeq', 'pi', 'piRpc', 'bo', 'wave', 'ultra']; // (the Experimental tab: back to normal at every start, not read from storage, 1.23.1)
@@ -6856,9 +6858,34 @@ SET_EXP.push('rpExm'); EXP_NAME.rpExm = 'unstable particles meeting'; // (1.27)
 SET_EXP.push('rpPwave'); EXP_NAME.rpPwave = 'photons as waves'; // (1.27)
 SET_EXP.push('rpAq'); EXP_NAME.rpAq = 'hydrated electrons'; // (1.29)
 SET_EXP.push('xgrav', 'xgk', 'xrad', 'xbi', 'xspin', 'xnu', 'xlrq', 'xdisp', 'xnucl'); Object.assign(EXP_NAME, { xgrav: 'gravity', xgk: 'gravity\u2019s strength', xrad: 'radiation from accelerating charges', xbi: 'magnetic fields of moving charges', xspin: 'atomic magnets', xnu: 'neutrinos meeting matter', xlrq: 'full-range partial charges', xdisp: 'three-body dispersion', xnucl: 'nucleons inside nuclei' }); // (1.34)
+SET_EXP.push('real'); EXP_NAME.real = 'maximum realism'; // (1.39.6)
+/* Maximum realism (Settings → Experimental, 1.39.6, item 121; the owner: "add a full realism mode that solves the wave function
+   for every particle and does everything that was avoided due to performance"). One switch that sets every Experimental
+   approximation to its most realistic choice at once: quantum bonds by the exact method (full CI for up to 10 electrons
+   of H to Ne, fci.js; GFN2-xTB above), electrons as full waves (flat; blobs in 3-D, where full waves are not built),
+   32 beads with every bead's force, induced charges every step, the many-body metals, lone pairs, σ-holes, π-stacking,
+   polarizability by direction, full-range partial charges, three-body dispersion, nucleons inside nuclei, atomic
+   magnets with exchange, real neutrinos, gravity with the Earth's pull, charged particles in matter, detailed nuclear
+   collisions, resonance in large rings, photon polarization, Rayleigh scattering, photons as waves, every free
+   Realistic particles switch, the ultra-realistic mode, the longest reach and the shortest longest step. What each
+   was is kept (storage 'realPrev') and put back when it is turned off; like the rest of the tab, off at each start
+   (and what it changed among the settings kept from start to start put back then too). Hypothetical particles stay as
+   they are (not real physics), and so do the matter depth (×1 is the real one) and the spins (Polarized, the normal one,
+   is the more realistic). */
+const REAL_MAX = () => Object.assign(Object.fromEntries(SET_ON.map(k => [k, true])), { ultra: true, bo: 2, xq: 5, wave: 1, waveF: W.d3 ? 'eff' : 'full', pi: 32, piRpc: 0, qeq: 1, metal: 1, lps: 1, sigh: 1, pis: 1, pold: 1,
+  xlrq: true, xdisp: true, xnucl: true, xspin: 2, xnu: 1, xgrav: 2, xgk: 0, rpCpm: true, inc: true, resBig: true, rpPol: true, rpRay: true, rpPwave: true, rc: 12, dtMax: 0.01 });
+function realPrev() { try { const o = JSON.parse(store('realPrev') || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
+function realSet(on) {
+  on = !!on; if (on === !!SET.real) return;
+  if (on) { const t = REAL_MAX(), prev = {}; for (const k in t) if (k in SET_DEF && setOk(k, t[k])) { prev[k] = SET[k]; SET[k] = t[k]; } store('realPrev', JSON.stringify(prev)); }
+  else { const prev = realPrev(); if (prev) for (const k in prev) if (k in SET_DEF && setOk(k, prev[k])) SET[k] = prev[k]; store('realPrev', ''); }
+  SET.real = on; store('settings', JSON.stringify(SET));
+  applySettings(); syncSettings(); buildToolOpts(); syncLab(); updateReadouts();
+}
 /* Settings → Experimental → Reset to normal: every Experimental setting back to normal at once (the owner, 1.27.1). */
 function expResetAll() {
   for (const k of SET_EXP) SET[k] = SET_DEF[k];
+  store('realPrev', ''); // (maximum realism off with the rest, 1.39.6)
   store('settings', JSON.stringify(SET));
   applySettings(); syncSettings(); buildToolOpts(); syncLab(); updateReadouts();
 }
@@ -6889,6 +6916,7 @@ function settingsLoad() {
   try { o = JSON.parse(store('settings') || 'null'); } catch (e) { o = null; }
   if (o && typeof o === 'object') {
     for (const k in SET_DEF) if (setOk(k, o[k]) && (!SET_EXP.includes(k) || expFree(k))) SET[k] = o[k]; // (the Experimental tab starts at normal each time: asked for by the owner, 1.23.1)
+    if (o.real === true) { const pv = realPrev(); if (pv) for (const k in pv) if (expFree(k) && setOk(k, pv[k])) SET[k] = pv[k]; store('realPrev', ''); store('settings', JSON.stringify(SET)); } // (maximum realism was on: what it changed among the kept settings back as it was, 1.39.6)
     if ('prePerf' in o || 'perf' in o) store('settings', JSON.stringify(SET)); // (Performance mode's memory dropped, 1.23.2; the values it set are kept above)
   }
 }
@@ -7273,6 +7301,8 @@ function syncSettings() {
   $('setDelMols').disabled = !nm; $('setDelIsos').disabled = !MYISO.length;
   settingsStats();
   depSync(); // (sub-options shown only with their option on, 1.27.1)
+  $('setReal').checked = !!SET.real; // (1.39.6)
+  $('realCost').textContent = W.d3 ? 'Measured in 3-D on one thread (1.39.6): two H\u2082 molecules 0.77 s a step (32 beads, each solved exactly; steps a quarter as long); liquid water, too many atoms for quantum bonds, 4.6 s against 3.9 ms, the same moment ×4800. For a few atoms.' : 'Measured on one thread (1.39.6): two H\u2082 molecules 0.58 s a step, one water 7.5 s (32 beads, each solved exactly; steps a quarter as long); liquid water, too many atoms for quantum bonds, 0.11 s against 0.31 ms, the same moment ×1400. For a few atoms.';
   $('setExpReset').disabled = !Object.keys(expOn()).length; // (Experimental → Reset to normal: nothing to reset when all is normal, 1.27.1)
 }
 /* Cost tags (1.07; predictive since 1.10): what each choice would cost, before it is chosen. Every setting that changes
@@ -7390,8 +7420,8 @@ const COSTS3 = {
   setRpAq: () => ({ k: 'physics', on: ['×1', 'As in the flat game: nothing where there are no slow free electrons in water; each e⁻(aq) a look round itself a step'] }),
 };
 /* the quantum bonds' method (1.26): against GFN1, measured with quantum bonds on; nothing while they are off */
-const XQ_COST = (d3) => () => SET.bo !== 2 ? { k: 'physics', o: { 1: ['×1', 'Only with quantum bonds on'], 2: ['×1', 'Only with quantum bonds on'] } }
-  : { k: 'physics', o: { 1: ['×1', 'GFN1-xTB, the normal method'], 2: ['×0.8–1.4', d3 ? 'Measured in 3-D on one thread against GFN1 (1.26): a hydronium and five waters (19 atoms) ×0.9–1.7, with eleven (37 atoms) ×0.5–1.4: hydrogen has one orbital instead of two, but the dipoles, quadrupoles and D4 dispersion add work; same steps' : 'Measured on one thread against GFN1 (1.26): a hydronium and five waters (19 atoms) ×1.1–1.4, with eleven (37 atoms) ×0.8–1.2: hydrogen has one orbital instead of two, but the dipoles, quadrupoles and D4 dispersion add work; same steps'] } };
+const XQ_COST = (d3) => () => SET.bo !== 2 ? { k: 'physics', o: { 1: ['×1', 'Only with quantum bonds on'], 2: ['×1', 'Only with quantum bonds on'], 5: ['×1', 'Only with quantum bonds on'] } }
+  : { k: 'physics', o: { 1: ['×1', 'GFN1-xTB, the normal method'], 2: ['×0.8–1.4', d3 ? 'Measured in 3-D on one thread against GFN1 (1.26): a hydronium and five waters (19 atoms) ×0.9–1.7, with eleven (37 atoms) ×0.5–1.4: hydrogen has one orbital instead of two, but the dipoles, quadrupoles and D4 dispersion add work; same steps' : 'Measured on one thread against GFN1 (1.26): a hydronium and five waters (19 atoms) ×1.1–1.4, with eleven (37 atoms) ×0.8–1.2: hydrogen has one orbital instead of two, but the dipoles, quadrupoles and D4 dispersion add work; same steps'], 5: d3 ? ['×50–650', 'Measured in 3-D on one thread against GFN2 (1.39.6): two H\u2082 (36 arrangements of their electrons) 30 against 0.6 ms a step, one water (441) 457 against 0.7 ms: each step the energy is solved again for every atom moved each way, for the forces; past 10 electrons, or heavier than neon, GFN2-xTB itself'] : ['×20–350', 'Measured on one thread against GFN2 (1.39.6): two H\u2082 (36 arrangements of their electrons) 21 against 1.0 ms a step, one water (441) 268 against 0.8 ms: each step the energy is solved again for every atom moved each way, for the forces; past 10 electrons, or heavier than neon, GFN2-xTB itself'] } };
 COSTS.segXq = XQ_COST(false); COSTS3.segXq = XQ_COST(true);
 /* the spins (1.26): two sets of orbitals, measured on one thread with quantum bonds on (Node, flat; 3-D alike) */
 COSTS.segXqs = COSTS3.segXqs = () => SET.bo !== 2 ? { k: 'physics', o: { 0: ['×1', 'Only with quantum bonds on'], 1: ['×1', 'Only with quantum bonds on'] } }
@@ -7407,6 +7437,7 @@ function costTag(el, cls, text, tip) {
 /* Realism tags (1.12, asked for by the user): on each setting that changes how true to nature the game is, the choice
    closest to nature (for a checkbox: on) carries a "realistic" tag. [choice, why] */
 const REAL = {
+  setReal: [true, 'Every approximation at its most realistic at once; a few light atoms\u2019 electrons solved exactly (1.39.6)'],
   segRc: ['12', 'Real forces reach on without a cutoff: the longest reach is the closest'],
   segDtMax: ['0.01', 'The shortest step follows the motion most exactly'],
   segQeq: ['1', 'Real molecules polarize all the time: every step is the closest'],
@@ -7484,7 +7515,7 @@ function expSummary() {
   if (SET.rc !== 6) on.push(`force reach ${SET.rc} Å`);
   if (SET.qeq) on.push(`induced charges ${SET.qeq === 1 ? 'every step' : 'every ' + SET.qeq + 'th step'}`);
   if (SET.pi) on.push(`quantum nuclei ${SET.pi} beads`);
-  if (SET.bo) on.push(SET.bo === 2 ? `quantum bonds (GFN${SET.xq === 2 ? 2 : 1}-xTB${SET.xqs ? ', polarized spins' : ', paired spins'})` : 'continuous bond orders'); // (the method chosen, 1.26; its spins, 1.26)
+  if (SET.bo) on.push(SET.bo === 2 ? (SET.xq === 5 ? 'quantum bonds (exact: full CI, GFN2-xTB past 10 electrons)' : `quantum bonds (GFN${SET.xq === 2 ? 2 : 1}-xTB${SET.xqs ? ', polarized spins' : ', paired spins'})`) : 'continuous bond orders'); // (exact, 1.39.6) // (the method chosen, 1.26; its spins, 1.26)
   if (SET.wave) on.push(SET.waveF === 'full' && !W.d3 ? 'electrons as full waves' : 'electrons as waves');
   if (SET.metal) on.push('many-body metals'); // (1.25)
   if (SET.lps) on.push('lone pairs'); if (SET.sigh) on.push('halogen σ-holes'); if (SET.pis) on.push('π-stacking'); // (1.26)
@@ -7513,7 +7544,7 @@ function syncExpTotal() {
   const t = expTotal(), txt = t.hi - t.lo < 0.05 * t.lo ? costX(t.lo) : costX(t.lo) + '–' + costX(t.hi).slice(1);
   const names = { segDtMax: 'shorter steps', segRc: 'longer reach', segQeq: 'induced charges', segPi: 'quantum nuclei', segBo: 'continuous bond orders', setWave: 'electrons as waves', setResBig: 'large ring resonance', setInc: 'detailed nuclear collisions' };
   names.segMetal = 'many-body metals'; // (1.25)
-  names.segXq = 'GFN2-xTB'; // (1.26)
+  names.segXq = SET.xq === 5 ? 'the exact method' : 'GFN2-xTB'; // (1.26; exact, 1.39.6)
   names.segXqs = 'polarized spins'; // (1.26)
   names.segLps = 'lone pairs'; names.segSigh = 'halogen σ-holes'; names.segPis = 'π-stacking'; // (1.26)
   names.segPold = 'polarizability by direction'; // (1.27)
@@ -7572,6 +7603,7 @@ const STAB_DESC = {
   exp: ['Experimental', 'More accurate physics, at a price in speed, and the ultra-realistic mode; all back to normal each time the game starts, except the Realistic particles that cost nothing (×1), which are kept. Every cost was measured in this game (one thread, liquid water unless it says otherwise; tools/accbench in the source): ×2 means the same moment takes twice as long to work out. The coloured tags beside settings in every tab show what each choice costs, green for little or nothing to red for a lot; the box at the top multiplies the chosen costs together.'],
 };
 const SDESC = {
+  setReal: ['Maximum realism', 'Every Experimental setting at its most realistic at once, the electrons of up to 10 electrons\u2019 worth of light atoms solved exactly. Very slow: for a few atoms. Turned off, each setting goes back to what it was; off again each time the game starts.'],
   // Performance
   segMax: ['Particle limit', 'The most particles the chamber holds, 2,000 to 100,000. The limit itself costs nothing; a box filled to it takes longer to work out each step (100,000 atoms: about 40 ms a step on one core). The Place tool offers 100 at a click once the limit is 8,000 or more.'],
   segRes: ['Drawing resolution', 'How many pixels the chamber is drawn with. Sharp uses the screen’s full resolution; Standard and Fast draw fewer pixels, quicker on big or high-density screens.'],
@@ -8073,6 +8105,7 @@ function settingsInit() {
   bindSeg('segOrbit3', (v) => setSetting('orbit3', +v)); bindSeg('segSpin3', (v) => setSetting('spin3', +v)); $('setAxes3').onchange = (e) => setSetting('axes3', e.target.checked); $('setDist3').onchange = (e) => setSetting('dist3', e.target.checked); $('setOrbitInv').onchange = (e) => setSetting('orbitInv', e.target.checked);
   setPrevInit();
   $('setExpReset').onclick = () => expResetAll();
+  $('setReal').onchange = (e) => realSet(e.target.checked); // (1.39.6)
   $('setReset').onclick = () => { Object.assign(SET, SET_DEF); store('settings', JSON.stringify(SET)); applySettings(); syncSettings(); buildToolOpts(); syncLab(); updateReadouts(); };
 }
 

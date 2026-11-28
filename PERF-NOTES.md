@@ -2069,6 +2069,42 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   you place them down"). Set down at rest (`fireSpec`'s `pairMade` branch, KE under 1 keV) they are put 0.4 Å either
   side of the point along their directions; fired, they are still made at one point. Check: f_139 `sizes`.
 
+- **Exact electrons: quantum bonds by full CI** (item 121; the owner: "add a full realism mode that solves the wave
+  function for every particle", then "even if it's 2^n possibilites, like 4 atoms would be fine", "Build it"). New
+  `src/fci.js` (built after xtb.js), Settings → Experimental → Bond orders → Quantum → Quantum method → Exact (full CI),
+  `XQ.method` 5. For a cluster of H to Ne with at most 10 electrons and 1500 arrangements (`FCI.LIM`; H₂ 4, H₄ 36,
+  LiH 225, water 441; ammonia's 3136 too many) every arrangement of the electrons in the STO-3G orbitals is solved:
+  McMurchie–Davidson integrals (s and p Gaussians), a few closed-shell SCF steps for the orbitals (a full CI does not
+  depend on them), determinants as bit strings in the smallest spin projection (so the lowest state of every spin),
+  Davidson for the lowest, warm-started beside the lowest arrangement. Forces: central differences of the energy
+  (2·10⁻⁴ Å), Mulliken charges and Mayer bond orders from its densities, the outside atoms' potential as a
+  Mulliken-split operator (∂E/∂φ is the atom's charge, as xTB's). Bigger clusters, or heavier atoms, by GFN2-xTB with
+  its own free atoms; the choice depends only on the members (elements and charge), so boSync books a change.
+  Checked against textbook values: H₂ at 0.735 Å −1.137306 Ha (its SCF −1.116999), He −2.807784, H −0.4665819,
+  water's SCF −74.96294 (Szabo and Ostlund −74.96293; the last digit from the 2sp exponents' precision); two far H
+  atoms twice one to 10⁻⁷ Ha. In the game: two H₂ beside a Na⁺ keep their energy to 5·10⁻⁶ eV over 80 insulated
+  steps, the forces are the total energy's slopes to 4·10⁻⁵ eV/Å. What it gets wrong is the basis, not the method:
+  H₂ 0.735 Å and 5.55 eV to pull apart (measured 0.741 Å, 4.75), LiH 1.55 Å, 2.73 eV (1.60, 2.52), water 1.025 Å and
+  7.7 eV to atoms (0.958 Å, 10.1): GFN2-xTB is closer for most energies. A bigger basis would mend it but the count
+  explodes (water in 6-31G 1.7 million arrangements). Cost, one thread, against GFN2: flat two H₂ 21 against 1.0 ms a
+  step, water 268 against 0.8; 3-D 30 against 0.6 and 457 against 0.7 (×20–650). Also fixed on the way: quantum
+  methods 3 and 4's CHNO-only rule caught method 5 (`XQ.method >= 3`). Checks: f_139 `fci`, `fcigame`.
+- **Maximum realism** (item 121): one switch at the top of Settings → Experimental (`SET.real`, `realSet`, `REAL_MAX`)
+  sets every Experimental approximation to its most realistic: the exact quantum bonds, electrons as full waves (flat;
+  blobs in 3-D), 32 beads with every bead's force, induced charges every step, many-body metals, lone pairs, σ-holes,
+  π-stacking, polarizability by direction, full-range partial charges, three-body dispersion, nucleons inside nuclei,
+  atomic moments with exchange, real neutrinos, gravity with the Earth's pull, charged particles in matter, detailed
+  nuclear collisions, resonance in large rings, photon polarization, Rayleigh scattering, photons as waves, every free
+  Realistic-particles switch, the ultra-realistic mode, reach 12 Å and the 0.1 fs longest step. Left alone:
+  hypothetical particles (not real physics), the matter depth (×1 is the real one), the spins (Polarized, the normal
+  one, is the more realistic). What each was is kept (storage `realPrev`) and put back when it is turned off; it is
+  off at each start, and the kept-across-starts switches it changed are put back then too. Measured, one thread:
+  flat two H₂ 0.58 s a step, one water 7.5 s (32 beads, each solved exactly, steps a quarter as long), liquid water
+  (too many atoms for quantum bonds) 0.11 s against 0.31 ms, the same moment ×1400; 3-D two H₂ 0.77 s, liquid water
+  4.6 s against 3.9 ms, ×4800. It is for a few atoms. Check: f_139 `realsw`.
+- **Bug fix: π-stacking in 3-D hung on H₂.** `ringType` asked a hydrogen's partner whether it was a ring carbon, and an
+  H₂'s partner is the other hydrogen, which asked back: the stack overflowed (found turning Maximum realism on in 3-D
+  with two H₂). It asks only a carbon now. Check: f_139 `ringh2`.
 ## 1.39.5 (released 2026-11-26)
 
 - **Fast neutrons stay in a closed box's wall** (the owner, 2026-11-26, with a screenshot of a leptoquark pair's event
@@ -5115,7 +5151,7 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
    are tens to hundreds of determinants), with the forces from it; on a grid in space it would not do (grid points to
    the power of the number of electrons: one electron 128², two 128⁴ ≈ 2.7·10⁸, three beyond memory). Proposed as part of
    121: that exact mode for setups up to about 10 electrons, the rest of the switch's approximations above that.
-   Waiting for the owner's answer on the scope and "build it".
+   Built in 1.39.6 ("Build it", 2026-11-28): the exact solver (fci.js) and the switch.
 
 **Bug test (2026-11-08, the owner: "You are now a bug tester").** Every setup run 90 frames in the headless page with a
 save/load round trip and the Inspect cards; 24 rounds of random placing (12 particles of any kind) and firing (4 shots,

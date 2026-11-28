@@ -293,7 +293,7 @@ function sitesPairOK(a, b) {
 function ringType(p) { // 1: an aromatic carbon (three bonds), 2: a hydrogen on one; 0 otherwise (π-stacking's dispersion)
   if (!SITES.pi || !W.d3 || p.k !== NUC || p.ne === 0 || p.bom) return 0;
   if (p.Z === 6) { if (p.bonds.length !== 3) return 0; for (const bd of p.bonds) if (bd.arom) return 1; return 0; }
-  if (p.Z === 1 && p.bonds.length === 1) { const c = other(p.bonds[0], p); return ringType(c) === 1 ? 2 : 0; }
+  if (p.Z === 1 && p.bonds.length === 1) { const c = other(p.bonds[0], p); return c.Z === 6 && ringType(c) === 1 ? 2 : 0; } // (only a carbon's: H₂ asked itself forever, bug fix 1.39.6)
   return 0;
 }
 /* The ring pair's dispersion difference at r (eV) and its slope (eV/Å), into _pl. */

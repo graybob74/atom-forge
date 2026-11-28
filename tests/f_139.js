@@ -883,6 +883,60 @@ PARTS.sizes = async (page, check) => { // (1.39.6: free p, n, e drawn half as bi
   check(hOk && mOk && Math.abs(apart - 0.8) < 1e-9 && bOk && r.e === 6 && r.n === 10 && r.n < r.H / 3, `1.39.6 at 100 px/Å a free electron is drawn 6 px across its radius (12 before), a neutron 10 (20), a hydrogen atom ${r.H.toFixed(0)}; Λ, Σ, Ξ, Ω, charm and bottom baryons, Ωccc and pentaquarks drawn as purple nucleons, mesons, multiquarks, strangelets, R-hadrons and the glueball as balls in their colours (monopole, black hole and the fundamental ones as before); a placed leptoquark pair set 0.8 Å apart`,
     `1.39.6 sizes: baryons ${bOk} mesons ${mOk} hyp ${hOk} apart ${apart} ${JSON.stringify(r)}`);
 };
+PARTS.fci = async (page, check) => { // (1.39.6 item 121: the exact solver against textbook full-CI and SCF numbers)
+  const X = load('all', { seed: 1 }), F = X.FCI, B = F.BOHR;
+  const h2 = F.solve([1, 1], [[0, 0, 0], [0, 0, 0.735 / B]], 0, null, null), he = F.solve([2], [[0, 0, 0]], 0, null, null), h = F.solve([1], [[0, 0, 0]], 0, null, null);
+  const th = 104.52 * Math.PI / 180, R = 1.809, wat = F.solve([8, 1, 1], [[0, 0, 0], [R * Math.sin(th / 2), 0, R * Math.cos(th / 2)], [-R * Math.sin(th / 2), 0, R * Math.cos(th / 2)]], 0, null, null);
+  const far = F.solve([1, 1], [[0, 0, 0], [0, 0, 20]], 0, null, null);
+  const xyz = [[0, 0, 0], [0.74, 0.05, 0], [1.6, 1.3, 0]], o = F.energy([1, 1, 1], xyz, 0, 0, { grad: true }); let fd = 0;
+  for (let m = 0; m < 3; m++) for (let c = 0; c < 2; c++) { const at = (d) => { const x = xyz.map(r => r.slice()); x[m][c] += d; return F.energy([1, 1, 1], x, 0, 0, {}).E; }; fd = Math.max(fd, Math.abs((at(1e-3) - at(-1e-3)) / 2e-3 - o.g[m][c])); }
+  const out = { h2: +h2.E.toFixed(7), h2hf: +h2.Ehf.toFixed(7), he: +he.E.toFixed(7), h: +h.E.toFixed(7), wat: +wat.Ehf.toFixed(5), watd: wat.det, far: +(far.E - 2 * h.E).toExponential(1), fd: +fd.toExponential(1), fits: [F.fits([8, 1, 1], 0), F.fits([7, 1, 1, 1], 0), F.fits([11], 0), F.fits([8, 8], 0)] };
+  check(Math.abs(h2.E + 1.137306) < 2e-6 && Math.abs(h2.Ehf + 1.116999) < 2e-6 && Math.abs(he.E + 2.807784) < 2e-6 && Math.abs(h.E + 0.4665819) < 1e-6 && Math.abs(wat.Ehf + 74.96293) < 3e-5 && wat.det === 441 && Math.abs(far.E - 2 * h.E) < 1e-6 && fd < 2e-4 && out.fits.join() === 'true,false,false,false',
+    `1.39.6 the exact solver (full CI in STO-3G): H₂ at 0.735 Å ${out.h2} Ha (the textbook −1.137306; its SCF ${out.h2hf}, −1.116999), He ${out.he} (−2.807784), H ${out.h} (−0.4665819), water's SCF ${out.wat} (Szabo and Ostlund −74.96293) over ${out.watd} arrangements; two far-apart H atoms exactly twice one (${out.far} Ha off); forces the energy's slopes to ${out.fd} eV/Å; water fits, ammonia (3136 arrangements), Na and O₂ do not`, '1.39.6 fci: ' + JSON.stringify(out));
+};
+PARTS.fcigame = async (page, check) => { // (1.39.6: the exact method in the game: books, forces, the switch to GFN2 past its limit)
+  const out = {};
+  { const X = load('all', { seed: 5 }), W = X.W;
+    X.addMolecule('H2', 0, 0, 0, 0); X.addMolecule('H2', 2.2, 0.5, 1.0, 0); X.addAtom('Na', -3, -2, { charge: 1, T: 0 });
+    for (const p of W.parts) if (p.k !== X.NUC) X.kill(p);
+    X.boQmMethod(5); X.boSet(2); X.forcesNoEvents(); W.T = 300; W.gamma = 0; out.fci = X.XQ.fci; out.mem = W.parts.filter(p => p.bom && !p.dead).length;
+    const E0 = X.totalEnergy().total; for (let i = 0; i < 80; i++) { W.dt = X.chooseDt(); X.step(W.dt); } out.drift = +(X.totalEnergy().total - E0).toExponential(1); out.fails = X.XQ.fails;
+    X.forcesNoEvents(); const all = W.parts.filter(p => !p.dead && p.k === X.NUC), Fs = all.map(p => [X.S.fx[p.i], X.S.fy[p.i]]); let worst = 0; const PE = () => X.totalEnergy().pe;
+    all.forEach((p, u) => { for (const c of [0, 1]) { const A = c ? 'y' : 'x', x0 = p[A]; p[A] = x0 + 1e-3; X.gridTouch(); const e1 = PE(); p[A] = x0 - 1e-3; X.gridTouch(); const e2 = PE(); p[A] = x0; X.gridTouch(); worst = Math.max(worst, Math.abs(-(e1 - e2) / 2e-3 - Fs[u][c])); } });
+    out.dF = +worst.toExponential(1); out.bonds = X.XQ.pq.map(q => +q.n.toFixed(2)); }
+  { const X = load('all', { seed: 2 }), W = X.W; // (two waters: 20 electrons, past the limit: GFN2-xTB, with its own atoms)
+    X.addMolecule('H2O', 0, 0, 0, 0); X.addMolecule('H2O', 2.9, 0.2, 1, 0); for (const p of W.parts) if (p.k !== X.NUC) X.kill(p);
+    X.boQmMethod(5); X.boSet(2); X.forcesNoEvents(); W.gamma = 0; const E0 = X.totalEnergy().total; for (let i = 0; i < 40; i++) { W.dt = X.chooseDt(); X.step(W.dt); }
+    out.two = { fci: X.XQ.fci, mem: W.parts.filter(p => p.bom && !p.dead).length, drift: +(X.totalEnergy().total - E0).toExponential(1) }; }
+  check(out.fci && out.mem === 4 && Math.abs(out.drift) < 1e-3 && out.fails === 0 && out.dF < 1e-3 && out.bonds.length === 2 && out.bonds.every(b => b > 0.9 && b < 1.05) && out.two.fci === false && out.two.mem === 6 && Math.abs(out.two.drift) < 0.01,
+    `1.39.6 the exact method in the game: two H₂ beside a Na⁺, solved exactly, keep their energy over 80 insulated steps to ${out.drift} eV, forces the total energy's slopes to ${out.dF} eV/Å, Mayer bond orders ${out.bonds.join(', ')}; two waters (20 electrons) go to GFN2-xTB (drift ${out.two.drift} eV)`, '1.39.6 fcigame: ' + JSON.stringify(out));
+};
+PARTS.ringh2 = async (page, check) => { // (bug fix 1.39.6: π-stacking in 3-D asked an H₂'s hydrogens about each other forever)
+  const X = load('all', { seed: 1 }); X.PRESETS.empty.build(); X.setBox(20, 20); X.world3d(20); X.addMolecule('H2', 0, 0, 0, 300); X.SITES.pi = true;
+  let r; try { r = X.ringType(X.W.parts.find(p => p.Z === 1)); } catch (e) { r = e.message; }
+  check(r === 0, '1.39.6 π-stacking in 3-D takes an H₂ (its hydrogens on no carbon: no ring)', '1.39.6 ringh2: ' + r);
+};
+PARTS.realsw = async (page, check) => { // (1.39.6 item 121: the Maximum realism switch)
+  let own = null; if (!page) { const { openPage } = require('./browser'); own = await openPage({ viewport: { width: 1280, height: 860 }, settle: 800 }); page = own.page; }
+  const r = await page.evaluate(async () => {
+    const w = (ms) => new Promise(res => setTimeout(res, ms)); loadPreset('empty'); setRunning(false); await w(50);
+    setSetting('rpPol', false); setSetting('pi', 8); setSetting('rpExo', false);
+    const o = { row: !!$('setReal'), btn5: !!document.querySelector('#segXq [data-v="5"]'), def: SET_DEF.real, exp: SET_EXP.includes('real') };
+    $('setReal').checked = true; $('setReal').dispatchEvent(new Event('change'));
+    o.on = { real: SET.real, xq: SET.xq, bo: SET.bo, method: XQ.method, qm: BO.qm, pi: SET.pi, beads: PI.on ? PI.P : 0, ultra: W.ultra, waveF: SET.waveF, rc: SET.rc, dt: SET.dtMax, rpPol: SET.rpPol, rpExo: SET.rpExo, xspin: SET.xspin, summary: expSummary().slice(0, 60) };
+    $('setModal').hidden = false; syncSettings(); o.cost = $('realCost').textContent.slice(0, 30); $('setModal').hidden = true;
+    addMolecule('H2', 0, 0, 0, 300); for (let i = 0; i < 2; i++) { W.dt = chooseDt(); step(W.dt); } o.fci = XQ.fci;
+    store('settings', JSON.stringify(SET)); Object.assign(SET, SET_DEF); settingsLoad(); o.reload = { real: SET.real, rpExo: SET.rpExo, rpPol: SET.rpPol, pi: SET.pi }; // (a start: back to off, the kept switches as they were)
+    Object.assign(SET, { real: true }); store('realPrev', JSON.stringify({ rpPol: false, pi: 8, rpExo: false, bo: 0, xq: 1, ultra: false })); realSet(false);
+    o.off = { real: SET.real, xq: SET.xq, bo: SET.bo, pi: SET.pi, rpPol: SET.rpPol, rpExo: SET.rpExo, qm: BO.qm, ultra: W.ultra };
+    expResetAll(); o.reset = Object.keys(expOn()); loadPreset('empty'); return o;
+  });
+  if (own) { if (own.errors.length) check(false, '', '1.39.6 realsw page errors: ' + own.errors.join(' | ')); await own.browser.close(); }
+  const on = r.on, off = r.off;
+  check(r.row && r.btn5 && r.def === false && r.exp && on.real && on.xq === 5 && on.bo === 2 && on.method === 5 && on.qm && on.pi === 32 && on.ultra && on.waveF === 'full' && on.rc === 12 && on.dt === 0.01 && on.rpPol && on.rpExo && on.xspin === 2 && r.fci && /^Measured/.test(r.cost) &&
+    r.reload.real === false && r.reload.rpExo === false && r.reload.rpPol === false && r.reload.pi === 0 && !off.real && off.xq === 1 && off.bo === 0 && off.pi === 8 && off.rpPol === false && off.rpExo === false && !off.qm && !off.ultra && r.reset.length === 0,
+    `1.39.6 Maximum realism (Settings → Experimental): one switch sets the exact quantum bonds, 32 beads, full waves, the ultra-realistic mode, reach 12 Å, the 0.1 fs step and every realistic switch (an H₂ is then solved exactly); turned off, each goes back to what it was; at a start it is off and the kept switches it changed are as they were`, '1.39.6 realsw: ' + JSON.stringify(r));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;
