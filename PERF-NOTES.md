@@ -2076,8 +2076,7 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   LiH 225, water 441; ammonia's 3136 too many) every arrangement of the electrons in the STO-3G orbitals is solved:
   McMurchie–Davidson integrals (s and p Gaussians), a few closed-shell SCF steps for the orbitals (a full CI does not
   depend on them), determinants as bit strings in the smallest spin projection (so the lowest state of every spin),
-  Davidson for the lowest, warm-started beside the lowest arrangement. Forces: central differences of the energy
-  (2·10⁻⁴ Å), Mulliken charges and Mayer bond orders from its densities, the outside atoms' potential as a
+  Davidson for the lowest, warm-started beside the lowest arrangement. Forces analytic (below), Mulliken charges and Mayer bond orders from its densities, the outside atoms' potential as a
   Mulliken-split operator (∂E/∂φ is the atom's charge, as xTB's). Bigger clusters, or heavier atoms, by GFN2-xTB with
   its own free atoms; the choice depends only on the members (elements and charge), so boSync books a change.
   Checked against textbook values: H₂ at 0.735 Å −1.137306 Ha (its SCF −1.116999), He −2.807784, H −0.4665819,
@@ -2086,8 +2085,8 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   steps, the forces are the total energy's slopes to 4·10⁻⁵ eV/Å. What it gets wrong is the basis, not the method:
   H₂ 0.735 Å and 5.55 eV to pull apart (measured 0.741 Å, 4.75), LiH 1.55 Å, 2.73 eV (1.60, 2.52), water 1.025 Å and
   7.7 eV to atoms (0.958 Å, 10.1): GFN2-xTB is closer for most energies. A bigger basis would mend it but the count
-  explodes (water in 6-31G 1.7 million arrangements). Cost, one thread, against GFN2: flat two H₂ 21 against 1.0 ms a
-  step, water 268 against 0.8; 3-D 30 against 0.6 and 457 against 0.7 (×20–650). Also fixed on the way: quantum
+  explodes (water in 6-31G 1.7 million arrangements). Cost, one thread, against GFN2: flat two H₂ 8–11 against 0.7 ms a
+  step, water 48–53 against 0.8; 3-D 12–15 against 0.6 and 66 against 0.8 (×15–80). Also fixed on the way: quantum
   methods 3 and 4's CHNO-only rule caught method 5 (`XQ.method >= 3`). Checks: f_139 `fci`, `fcigame`.
 - **Maximum realism** (item 121): one switch at the top of Settings → Experimental (`SET.real`, `realSet`, `REAL_MAX`)
   sets every Experimental approximation to its most realistic: the exact quantum bonds, electrons as full waves (flat;
@@ -2099,9 +2098,20 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   hypothetical particles (not real physics), the matter depth (×1 is the real one), the spins (Polarized, the normal
   one, is the more realistic). What each was is kept (storage `realPrev`) and put back when it is turned off; it is
   off at each start, and the kept-across-starts switches it changed are put back then too. Measured, one thread:
-  flat two H₂ 0.58 s a step, one water 7.5 s (32 beads, each solved exactly, steps a quarter as long), liquid water
-  (too many atoms for quantum bonds) 0.11 s against 0.31 ms, the same moment ×1400; 3-D two H₂ 0.77 s, liquid water
+  flat two H₂ 0.28 s a step, one water 1.4 s (32 beads, each solved exactly, steps a quarter as long), liquid water
+  (too many atoms for quantum bonds) 0.11 s against 0.31 ms, the same moment ×1400; 3-D two H₂ 0.24 s, liquid water
   4.6 s against 3.9 ms, ×4800. It is for a few atoms. Check: f_139 `realsw`.
+- **The exact method's forces analytic** (the owner: "Do whats next", the offer after the first build). They were the
+  energy's central differences, a whole solve for every atom moved each way (13 solves a step for a flat water, 19 in
+  3-D). Now one solve and its densities: E = Σγh + ½ΣΓ(pq|rs) + E_nn is stationary in every orbital rotation at a full
+  CI, so dE/dX = Σ D ∂h + ½ Σ Γ ∂(μν|λσ) − Σ W ∂S + ∂E_nn, with the 2-particle density from the CI vector
+  ((E_qp c)·(E_rs c) − δ_qr γ_ps), the energy-weighted density from the generalized Fock matrix, the integrals' slopes
+  by McMurchie–Davidson (each Hermite expansion's slope, 2a·E^{i+1} − i·E^{i−1}; the nuclear attraction's and the
+  fourth centre's by translation), at fixed outside potential as before. Against central differences (1e-4 bohr):
+  to 10⁻⁹ Ha/bohr on H₂, H₃⁺, LiH and water, with and without an outside potential, in x, y and z. Measured in the game
+  (one thread, a step): flat water 268 → 48–53 ms, 3-D water 457 → 66, two H₂ 21 → 8–11 (flat), 30 → 12–15 (3-D);
+  Maximum realism two H₂ 0.58 → 0.28 s (flat), 0.77 → 0.24 s (3-D), one water 7.5 → 1.4 s. The central differences
+  stay as the check (`o.numeric`). Check: f_139 `fci` (analytic against numerical).
 - **Bug fix: π-stacking in 3-D hung on H₂.** `ringType` asked a hydrogen's partner whether it was a ring carbon, and an
   H₂'s partner is the other hydrogen, which asked back: the stack overflowed (found turning Maximum realism on in 3-D
   with two H₂). It asks only a carbon now. Check: f_139 `ringh2`.

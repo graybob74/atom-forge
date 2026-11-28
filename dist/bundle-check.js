@@ -21744,7 +21744,9 @@ module.exports = {
    (overlap, kinetic, nuclear attraction, electron repulsion), the orbitals any orthonormal set (a full CI's energy does
    not depend on them: the core Hamiltonian's in Löwdin's basis, a few self-consistent-field steps for a good start),
    the ground state in the smallest spin projection (which every spin state has), so it is the lowest of all spins.
-   Forces: the energy's slopes by central differences (FCI_H), warm-started from the vector at the centre.
+   Forces: analytic (1.39.6, after the first build's central differences): the densities' products with each
+   integral's slope in the atoms' positions, the orbitals kept orthonormal by the energy-weighted density; the central
+   differences (FCI_H, o.numeric) kept as the check.
    Mulliken charges and Mayer bond orders from its one-particle densities. An outside potential φ at each atom (the
    other particles: bo.js qmPass) enters as the Mulliken-partitioned operator −½(φ_A + φ_B) S_μν, so ∂E/∂φ_A is the
    atom's charge, as xTB's. Reference values (tests): H₂ at 1.4 bohr −1.1372838 Ha (Szabo and Ostlund), He −2.8077839,
@@ -21772,22 +21774,31 @@ const FCI = (() => {
     return B;
   }
   // McMurchie–Davidson Hermite expansion coefficients E^{ij}_t for one direction
+  const _Ec = new Map(); // (E^{ij}_t for one primitive pair and direction, a table made once: the recursion called afresh for every t grew as 3^(i+j))
   function Ecoef(i, j, t, Q, a, b) {
-    const p = a + b, q = a * b / p;
-    if (t < 0 || t > i + j) return 0;
-    if (i === 0 && j === 0 && t === 0) return Math.exp(-q * Q * Q);
-    if (j === 0) return (1 / (2 * p)) * Ecoef(i - 1, j, t - 1, Q, a, b) - (q * Q / a) * Ecoef(i - 1, j, t, Q, a, b) + (t + 1) * Ecoef(i - 1, j, t + 1, Q, a, b);
-    return (1 / (2 * p)) * Ecoef(i, j - 1, t - 1, Q, a, b) + (q * Q / b) * Ecoef(i, j - 1, t, Q, a, b) + (t + 1) * Ecoef(i, j - 1, t + 1, Q, a, b);
+    if (t < 0 || t > i + j || i < 0 || j < 0) return 0;
+    const key = a + ',' + b + ',' + Q; let T = _Ec.get(key);
+    if (!T) { if (_Ec.size > 4096) _Ec.clear(); T = Etab(3, 3, Q, a, b); _Ec.set(key, T); }
+    return T[(i * 4 + j) * 8 + t];
+  }
+  function Etab(I, J, Q, a, b) { // (i ≤ I, j ≤ J, t ≤ i + j: index (i·4 + j)·8 + t)
+    const p = a + b, q = a * b / p, T = new Float64Array(16 * 8), ix = (i, j, t) => (i * 4 + j) * 8 + t, g = (i, j, t) => (t < 0 || t > i + j ? 0 : T[ix(i, j, t)]);
+    T[0] = Math.exp(-q * Q * Q);
+    for (let i = 0; i <= I; i++) for (let j = 0; j <= J; j++) { if (!i && !j) continue;
+      for (let t = 0; t <= i + j; t++) T[ix(i, j, t)] = j === 0
+        ? (1 / (2 * p)) * g(i - 1, j, t - 1) - (q * Q / a) * g(i - 1, j, t) + (t + 1) * g(i - 1, j, t + 1)
+        : (1 / (2 * p)) * g(i, j - 1, t - 1) + (q * Q / b) * g(i, j - 1, t) + (t + 1) * g(i, j - 1, t + 1); }
+    return T;
   }
   function boys(n, T) { // F_n(T)
     if (T < 1e-12) return 1 / (2 * n + 1);
     if (T < 35) { let term = 1 / (2 * n + 1), s = term; for (let k = 1; k < 200; k++) { term *= 2 * T / (2 * n + 2 * k + 1); s += term; if (term < 1e-17 * s) break; } return Math.exp(-T) * s; }
     let F = 0.5 * Math.sqrt(Math.PI / T); const e = Math.exp(-T); for (let m = 0; m < n; m++) F = ((2 * m + 1) * F - e) / (2 * T); return F;
   }
-  /* the Hermite Coulomb integrals R^0_{tuv} for t + u + v ≤ L, as a table (index (t·5 + u)·5 + v) */
-  const _R = new Float64Array(6 * 125);
+  /* the Hermite Coulomb integrals R^0_{tuv} for t + u + v ≤ L, as a table (index (t·7 + u)·7 + v) */
+  const _R = new Float64Array(8 * 343); // (index n·343 + (t·7 + u)·7 + v: up to t + u + v = 6, for the forces' one more)
   function Rtab(L, p, X, Y, Zc, T) {
-    const R = _R, ix = (n, t, u, v) => n * 125 + (t * 5 + u) * 5 + v;
+    const R = _R, ix = (n, t, u, v) => n * 343 + (t * 7 + u) * 7 + v;
     let f = 1; for (let n = 0; n <= L; n++) { R[ix(n, 0, 0, 0)] = f * boys(n, T); f *= -2 * p; }
     for (let s = 1; s <= L; s++) for (let n = 0; n <= L - s; n++) for (let t = 0; t <= s; t++) for (let u = 0; u <= s - t; u++) {
       const v = s - t - u; let r;
@@ -21833,12 +21844,18 @@ const FCI = (() => {
     }
     return s;
   }
-  function pairOf(f, g) { // (a pair of basis functions' primitive products: exponent, centre, coefficients, Hermite expansions)
+  function pairOf(f, g, grad) { // (a pair of basis functions' primitive products: exponent, centre, coefficients, Hermite expansions; with grad, those of the slopes in each function's centre)
     const la = L(f), lb = L(g), pr = [];
     for (let i = 0; i < f.e.length; i++) for (let j = 0; j < g.e.length; j++) {
       const a = f.e[i], b = g.e[j], p = a + b, P = [0, 1, 2].map(d => (a * f.o[d] + b * g.o[d]) / p);
       const E = [0, 1, 2].map(d => { const r = []; for (let t = 0; t <= la[d] + lb[d]; t++) r.push(Ecoef(la[d], lb[d], t, f.o[d] - g.o[d], a, b)); return r; });
-      pr.push({ p, P, c: f.c[i] * g.c[j], E });
+      const x = { p, P, c: f.c[i] * g.c[j], E };
+      if (grad) { // (∂/∂A of x^l e^{−a x²} about A: 2a·(l+1) − l·(l−1))
+        const Q = (d) => f.o[d] - g.o[d];
+        x.EA = [0, 1, 2].map(d => { const r = []; for (let t = 0; t <= la[d] + lb[d] + 1; t++) r.push(2 * a * Ecoef(la[d] + 1, lb[d], t, Q(d), a, b) - (la[d] ? la[d] * Ecoef(la[d] - 1, lb[d], t, Q(d), a, b) : 0)); return r; });
+        x.EB = [0, 1, 2].map(d => { const r = []; for (let t = 0; t <= la[d] + lb[d] + 1; t++) r.push(2 * b * Ecoef(la[d], lb[d] + 1, t, Q(d), a, b) - (lb[d] ? lb[d] * Ecoef(la[d], lb[d] - 1, t, Q(d), a, b) : 0)); return r; });
+      }
+      pr.push(x);
     }
     return { pr, L: la[0] + la[1] + la[2] + lb[0] + lb[1] + lb[2] };
   }
@@ -21852,12 +21869,42 @@ const FCI = (() => {
         const e1 = E1[0][t] * E1[1][u] * E1[2][w]; if (!e1) continue;
         for (let t2 = 0; t2 < E2[0].length; t2++) for (let u2 = 0; u2 < E2[1].length; u2++) for (let w2 = 0; w2 < E2[2].length; w2++) {
           const e2 = E2[0][t2] * E2[1][u2] * E2[2][w2]; if (!e2) continue;
-          v += e1 * e2 * ((t2 + u2 + w2) % 2 ? -1 : 1) * R[((t + t2) * 5 + u + u2) * 5 + w + w2];
+          v += e1 * e2 * ((t2 + u2 + w2) % 2 ? -1 : 1) * R[((t + t2) * 7 + u + u2) * 7 + w + w2];
         }
       }
       s += x.c * y.c * 2 * Math.pow(Math.PI, 2.5) / (p * q * Math.sqrt(p + q)) * v;
     }
     return s;
+  }
+  function con(a0, a1, a2, b0, b1, b2, R) { // Σ E1·E2·(−1)^{t₂+u₂+v₂}·R over the Hermite indices
+    let v = 0;
+    for (let t = 0; t < a0.length; t++) { const x0 = a0[t]; if (!x0) continue; for (let u = 0; u < a1.length; u++) { const x1 = x0 * a1[u]; if (!x1) continue; for (let w = 0; w < a2.length; w++) {
+      const e1 = x1 * a2[w]; if (!e1) continue;
+      for (let t2 = 0; t2 < b0.length; t2++) { const y0 = b0[t2]; if (!y0) continue; for (let u2 = 0; u2 < b1.length; u2++) { const y1 = y0 * b1[u2]; if (!y1) continue; for (let w2 = 0; w2 < b2.length; w2++) {
+        const e2 = y1 * b2[w2]; if (!e2) continue; v += e1 * e2 * ((t2 + u2 + w2) & 1 ? -1 : 1) * R[((t + t2) * 7 + u + u2) * 7 + w + w2]; } } }
+    } } }
+    return v;
+  }
+  /* (ab|cd)'s slopes in the centres of a, b and c along each of dims directions (d's: minus their sum, translation) */
+  function eriGradP(A, B, dims, out) {
+    out.fill(0); const Lt = A.L + B.L + 1;
+    for (const x of A.pr) for (const y of B.pr) {
+      const p = x.p, q = y.p, al = p * q / (p + q), X = x.P[0] - y.P[0], Y = x.P[1] - y.P[1], Zc = x.P[2] - y.P[2];
+      const R = Rtab(Lt, al, X, Y, Zc, al * (X * X + Y * Y + Zc * Zc)), f = x.c * y.c * 2 * Math.pow(Math.PI, 2.5) / (p * q * Math.sqrt(p + q)), E1 = x.E, E2 = y.E;
+      for (let k = 0; k < dims; k++) {
+        const s1 = (M) => con(k === 0 ? M[0] : E1[0], k === 1 ? M[1] : E1[1], k === 2 ? M[2] : E1[2], E2[0], E2[1], E2[2], R);
+        out[k] += f * s1(x.EA); out[3 + k] += f * s1(x.EB);
+        out[6 + k] += f * con(E1[0], E1[1], E1[2], k === 0 ? y.EA[0] : E2[0], k === 1 ? y.EA[1] : E2[1], k === 2 ? y.EA[2] : E2[2], R);
+      }
+    }
+    return out;
+  }
+  // a basis function's slope in its centre along k, as one or two shifted functions (2a·x^{l+1} − l·x^{l−1})
+  function dfun(f, k) {
+    const l = L(f), up = Object.assign({}, f, { c: f.c.map((c, i) => c * 2 * f.e[i]) }), r = [up];
+    up.lx = f.lx + (k === 0); up.ly = f.ly + (k === 1); up.lz = f.lz + (k === 2);
+    if (l[k]) { const dn = Object.assign({}, f, { c: f.c.map(c => -c * l[k]) }); dn.lx = f.lx - (k === 0); dn.ly = f.ly - (k === 1); dn.lz = f.lz - (k === 2); r.push(dn); }
+    return r;
   }
   // a real symmetric matrix's eigenvalues and vectors (Jacobi), ascending; A as an array of rows
   function eig(A0) {
@@ -21898,7 +21945,7 @@ const FCI = (() => {
   function count(Z, charge) { const ne = Z.reduce((a, z) => a + z, 0) - charge, nb = Z.reduce((a, z) => a + (z > 2 ? 5 : 1), 0), na = Math.ceil(ne / 2), nbb = ne - na; const C = (n, k) => { if (k < 0 || k > n) return 0; let r = 1; for (let i = 0; i < k; i++) r = r * (n - i) / (i + 1); return Math.round(r); }; return { ne, nb, na, nbb, det: C(nb, na) * C(nb, nbb) }; }
   function fits(Z, charge) { if (!Z.length || !Z.every(has)) return false; const c = count(Z, charge); return c.ne >= 1 && c.ne <= LIM.el && c.det >= 1 && c.det <= LIM.det && c.na <= c.nb; }
   /* The energy (Hartree) at positions R (bohr), and what goes with it; vext: φ at each atom (Hartree per e), or null. */
-  function solve(Z, R, charge, vext, c0) {
+  function solve(Z, R, charge, vext, c0, wantG, dims = 3) {
     const B = basis(Z, R), n = B.length, cnt = count(Z, charge), na = cnt.na, nbb = cnt.nbb;
     const S = [], Hc = [];
     for (let i = 0; i < n; i++) { S.push(new Array(n)); Hc.push(new Array(n)); }
@@ -21908,7 +21955,7 @@ const FCI = (() => {
       if (vext) h -= 0.5 * (vext[B[i].A] + vext[B[j].A]) * s;
       S[i][j] = S[j][i] = s; Hc[i][j] = Hc[j][i] = h;
     }
-    const PR = []; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) PR.push(b <= a ? pairOf(B[a], B[b]) : null);
+    const PR = []; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) PR.push(b <= a ? pairOf(B[a], B[b], wantG) : null);
     const G = new Float64Array(n * n * n * n), gi = (a, b, c, d) => ((a * n + b) * n + c) * n + d;
     for (let a = 0; a < n; a++) for (let b = 0; b <= a; b++) for (let c = 0; c < n; c++) for (let d = 0; d <= c; d++) {
       if (a * (a + 1) / 2 + b < c * (c + 1) / 2 + d) continue;
@@ -21999,7 +22046,56 @@ const FCI = (() => {
     const bonds = new Float64Array(nat * nat);
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const A = B[i].A, Bq = B[j].A; if (A === Bq) continue; bonds[A * nat + Bq] += 2 * (PSa[i][j] * PSa[j][i] + PSb[i][j] * PSb[j][i]); }
     let Eext = 0; if (vext) for (let A = 0; A < nat; A++) Eext += q[A] * vext[A];
-    return { E: th + Enn, Ehf, Eext, q, bonds, c: cv, converged: conv, iterations: it, det: N, nbf: n };
+    const res = { E: th + Enn, Ehf, Eext, q, bonds, c: cv, converged: conv, iterations: it, det: N, nbf: n };
+    if (wantG) res.g = gradient();
+    return res;
+    /* The analytic forces (1.39.6): E = Σ γ_pq h_pq + ½ Σ Γ_pqrs (pq|rs) + E_nn, a full CI making E stationary in every
+       orbital rotation, so only the integrals move and the orbitals stay orthonormal:
+       dE/dX = Σ D_μν ∂h_μν + ½ Σ Γ_μνλσ ∂(μν|λσ) − Σ W_μν ∂S_μν + ∂E_nn, with D, Γ the densities in the basis and W the
+       generalized Fock matrix F_pq = Σ_r γ_pr h_qr + Σ_rst Γ_prst (qr|st) (symmetric at a full CI), at fixed φ. */
+    function gradient() {
+      Epq(cv, D);
+      const gm = ga.map((r, p) => r.map((v, q2) => v + gb[p][q2]));
+      const n4 = n2 * n2, Gm = new Float64Array(n4);
+      const M = new Float64Array(n4); // (M[x][y] = (E_x c)·(E_y c), symmetric: half the products)
+      for (let x = 0; x < n2; x++) { const dx = D[x]; for (let y = 0; y <= x; y++) { const dy = D[y]; let v = 0; for (let i = 0; i < N; i++) v += dx[i] * dy[i]; M[x * n2 + y] = M[y * n2 + x] = v; } }
+      for (let p = 0; p < n; p++) for (let q2 = 0; q2 < n; q2++) for (let r = 0; r < n; r++) for (let s2 = 0; s2 < n; s2++) Gm[gi(p, q2, r, s2)] = M[(q2 * n + p) * n2 + r * n + s2] - (q2 === r ? gm[p][s2] : 0);
+      const F = []; for (let p = 0; p < n; p++) { F.push(new Float64Array(n)); for (let q2 = 0; q2 < n; q2++) { let v = 0;
+        for (let r = 0; r < n; r++) v += gm[p][r] * h[q2][r];
+        for (let r = 0; r < n; r++) for (let s2 = 0; s2 < n; s2++) for (let t = 0; t < n; t++) v += Gm[gi(p, r, s2, t)] * g[gi(q2, r, s2, t)];
+        F[p][q2] = v; } }
+      const Fs = F.map((r, p) => r.map((v, q2) => 0.5 * (v + F[q2][p])));
+      const DA = toAO(gm), WA = toAO(Fs);
+      // Γ in the basis: four one-index transforms
+      let U1 = new Float64Array(n4), U2 = new Float64Array(n4);
+      for (let i = 0; i < n; i++) for (let q2 = 0; q2 < n; q2++) for (let r = 0; r < n; r++) for (let s2 = 0; s2 < n; s2++) { let v = 0; for (let p = 0; p < n; p++) v += C[i][p] * Gm[gi(p, q2, r, s2)]; U1[gi(i, q2, r, s2)] = v; }
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let r = 0; r < n; r++) for (let s2 = 0; s2 < n; s2++) { let v = 0; for (let q2 = 0; q2 < n; q2++) v += C[j][q2] * U1[gi(i, q2, r, s2)]; U2[gi(i, j, r, s2)] = v; }
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let kk = 0; kk < n; kk++) for (let s2 = 0; s2 < n; s2++) { let v = 0; for (let r = 0; r < n; r++) v += C[kk][r] * U2[gi(i, j, r, s2)]; U1[gi(i, j, kk, s2)] = v; }
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let kk = 0; kk < n; kk++) for (let l = 0; l < n; l++) { let v = 0; for (let s2 = 0; s2 < n; s2++) v += C[l][s2] * U1[gi(i, j, kk, s2)]; U2[gi(i, j, kk, l)] = v; }
+      const GA = U2, gr = Z.map(() => [0, 0, 0]);
+      // nuclei
+      for (let A = 0; A < nat; A++) for (let Bq = 0; Bq < nat; Bq++) { if (A === Bq) continue; const d = [0, 1, 2].map(k2 => R[A][k2] - R[Bq][k2]), r3 = Math.pow(d[0] * d[0] + d[1] * d[1] + d[2] * d[2], 1.5); for (let k2 = 0; k2 < dims; k2++) gr[A][k2] -= Z[A] * Z[Bq] * d[k2] / r3; }
+      // one-electron: each ordered pair's slope in its first function's centre, twice (D, W symmetric); the nuclei's by translation
+      for (let i = 0; i < n; i++) { const Ai = B[i].A; for (let k2 = 0; k2 < dims; k2++) { const df = dfun(B[i], k2);
+        for (let j = 0; j < n; j++) {
+          let dS = 0, dT = 0; for (const f of df) { dS += ovl(f, B[j]); dT += kin(f, B[j]); }
+          const cS = -WA[i][j] - (vext ? 0.5 * (vext[Ai] + vext[B[j].A]) * DA[i][j] : 0);
+          gr[Ai][k2] += 2 * (DA[i][j] * dT + cS * dS);
+          for (let Cn = 0; Cn < nat; Cn++) { let dV = 0; for (const f of df) dV += nucl(f, B[j], R[Cn]); const t = -Z[Cn] * dV * 2 * DA[i][j]; gr[Ai][k2] += t; gr[Cn][k2] -= t; }
+        } } }
+      // two-electron, over the unique quartets
+      const dq = new Float64Array(9);
+      for (let a = 0; a < n; a++) for (let b = 0; b <= a; b++) for (let c = 0; c < n; c++) for (let d = 0; d <= c; d++) {
+        if (a * (a + 1) / 2 + b < c * (c + 1) / 2 + d) continue;
+        const Aa = B[a].A, Ab = B[b].A, Ac = B[c].A, Ad = B[d].A; if (Aa === Ab && Ab === Ac && Ac === Ad) continue;
+        const seen = new Set(); let w = 0;
+        for (const [p, q2, r, s2] of [[a, b, c, d], [b, a, c, d], [a, b, d, c], [b, a, d, c], [c, d, a, b], [d, c, a, b], [c, d, b, a], [d, c, b, a]]) { const key = gi(p, q2, r, s2); if (seen.has(key)) continue; seen.add(key); w += GA[key]; }
+        w *= 0.5; if (Math.abs(w) < 1e-14) continue;
+        eriGradP(PR[a * n + b], PR[c * n + d], dims, dq);
+        for (let k2 = 0; k2 < dims; k2++) { const xa = dq[k2], xb = dq[3 + k2], xc = dq[6 + k2]; gr[Aa][k2] += w * xa; gr[Ab][k2] += w * xb; gr[Ac][k2] += w * xc; gr[Ad][k2] -= w * (xa + xb + xc); }
+      }
+      return gr;
+    }
   }
   const FCI_H = 2e-4; // (Å: the central differences' step)
   /* The game's call (bo.js qmPass), as the xTB methods': Z, positions in Å (xyz), the cluster's charge; o.grad for the
@@ -22007,11 +22103,13 @@ const FCI = (() => {
   let warm = null;
   function energy(Z, xyz, charge, mult, o = {}) {
     const R = xyz.map(r => r.map(v => v / BOHR)), vx = o.vext || null, key = Z.join(',') + '|' + charge;
-    const r0 = solve(Z, R, charge, vx, warm && warm.key === key ? warm.c : null);
+    const ana = o.grad && !o.numeric, dims = o.d3 ? 3 : 2;
+    const r0 = solve(Z, R, charge, vx, warm && warm.key === key ? warm.c : null, ana, dims);
     warm = { key, c: r0.c };
     const out = { E: r0.E * EH, Eext: r0.Eext * EH, q: r0.q, bonds: r0.bonds, converged: r0.converged, iterations: r0.iterations, det: r0.det, nbf: r0.nbf, g: null };
-    if (o.grad) {
-      const n = Z.length, dims = o.d3 ? 3 : 2, g = Z.map(() => [0, 0, 0]);
+    if (ana) out.g = r0.g.map(v => [v[0] * EH / BOHR, v[1] * EH / BOHR, dims === 3 ? v[2] * EH / BOHR : 0]); // (the analytic forces, 1.39.6; Hartree/bohr → eV/Å)
+    else if (o.grad) { // (central differences: the check on the analytic ones)
+      const n = Z.length, g = Z.map(() => [0, 0, 0]);
       for (let m = 0; m < n; m++) for (let d = 0; d < dims; d++) {
         const Rp = R.map(r => r.slice()), Rm = R.map(r => r.slice()); Rp[m][d] += FCI_H / BOHR; Rm[m][d] -= FCI_H / BOHR;
         const ep = solve(Z, Rp, charge, vx, r0.c), em = solve(Z, Rm, charge, vx, r0.c);
@@ -47293,7 +47391,7 @@ function syncSettings() {
   settingsStats();
   depSync(); // (sub-options shown only with their option on, 1.27.1)
   $('setReal').checked = !!SET.real; // (1.39.6)
-  $('realCost').textContent = W.d3 ? 'Measured in 3-D on one thread (1.39.6): two H\u2082 molecules 0.77 s a step (32 beads, each solved exactly; steps a quarter as long); liquid water, too many atoms for quantum bonds, 4.6 s against 3.9 ms, the same moment ×4800. For a few atoms.' : 'Measured on one thread (1.39.6): two H\u2082 molecules 0.58 s a step, one water 7.5 s (32 beads, each solved exactly; steps a quarter as long); liquid water, too many atoms for quantum bonds, 0.11 s against 0.31 ms, the same moment ×1400. For a few atoms.';
+  $('realCost').textContent = W.d3 ? 'Measured in 3-D on one thread (1.39.6): two H\u2082 molecules 0.24 s a step (32 beads, each solved exactly; steps a quarter as long); liquid water, too many atoms for quantum bonds, 4.6 s against 3.9 ms, the same moment ×4800. For a few atoms.' : 'Measured on one thread (1.39.6): two H\u2082 molecules 0.28 s a step, one water 1.4 s (32 beads, each solved exactly; steps a quarter as long); liquid water, too many atoms for quantum bonds, 0.11 s against 0.31 ms, the same moment ×1400. For a few atoms.';
   $('setExpReset').disabled = !Object.keys(expOn()).length; // (Experimental → Reset to normal: nothing to reset when all is normal, 1.27.1)
 }
 /* Cost tags (1.07; predictive since 1.10): what each choice would cost, before it is chosen. Every setting that changes
@@ -47412,7 +47510,7 @@ const COSTS3 = {
 };
 /* the quantum bonds' method (1.26): against GFN1, measured with quantum bonds on; nothing while they are off */
 const XQ_COST = (d3) => () => SET.bo !== 2 ? { k: 'physics', o: { 1: ['×1', 'Only with quantum bonds on'], 2: ['×1', 'Only with quantum bonds on'], 5: ['×1', 'Only with quantum bonds on'] } }
-  : { k: 'physics', o: { 1: ['×1', 'GFN1-xTB, the normal method'], 2: ['×0.8–1.4', d3 ? 'Measured in 3-D on one thread against GFN1 (1.26): a hydronium and five waters (19 atoms) ×0.9–1.7, with eleven (37 atoms) ×0.5–1.4: hydrogen has one orbital instead of two, but the dipoles, quadrupoles and D4 dispersion add work; same steps' : 'Measured on one thread against GFN1 (1.26): a hydronium and five waters (19 atoms) ×1.1–1.4, with eleven (37 atoms) ×0.8–1.2: hydrogen has one orbital instead of two, but the dipoles, quadrupoles and D4 dispersion add work; same steps'], 5: d3 ? ['×50–650', 'Measured in 3-D on one thread against GFN2 (1.39.6): two H\u2082 (36 arrangements of their electrons) 30 against 0.6 ms a step, one water (441) 457 against 0.7 ms: each step the energy is solved again for every atom moved each way, for the forces; past 10 electrons, or heavier than neon, GFN2-xTB itself'] : ['×20–350', 'Measured on one thread against GFN2 (1.39.6): two H\u2082 (36 arrangements of their electrons) 21 against 1.0 ms a step, one water (441) 268 against 0.8 ms: each step the energy is solved again for every atom moved each way, for the forces; past 10 electrons, or heavier than neon, GFN2-xTB itself'] } };
+  : { k: 'physics', o: { 1: ['×1', 'GFN1-xTB, the normal method'], 2: ['×0.8–1.4', d3 ? 'Measured in 3-D on one thread against GFN1 (1.26): a hydronium and five waters (19 atoms) ×0.9–1.7, with eleven (37 atoms) ×0.5–1.4: hydrogen has one orbital instead of two, but the dipoles, quadrupoles and D4 dispersion add work; same steps' : 'Measured on one thread against GFN1 (1.26): a hydronium and five waters (19 atoms) ×1.1–1.4, with eleven (37 atoms) ×0.8–1.2: hydrogen has one orbital instead of two, but the dipoles, quadrupoles and D4 dispersion add work; same steps'], 5: d3 ? ['×20–80', 'Measured in 3-D on one thread against GFN2 (1.39.6): two H\u2082 (36 arrangements of their electrons) 12–15 against 0.6 ms a step, one water (441) 66 against 0.8 ms; past 10 electrons, or heavier than neon, GFN2-xTB itself'] : ['×15–70', 'Measured on one thread against GFN2 (1.39.6): two H\u2082 (36 arrangements of their electrons) 8–11 against 0.7 ms a step, one water (441) 48–53 against 0.8 ms; past 10 electrons, or heavier than neon, GFN2-xTB itself'] } };
 COSTS.segXq = XQ_COST(false); COSTS3.segXq = XQ_COST(true);
 /* the spins (1.26): two sets of orbitals, measured on one thread with quantum bonds on (Node, flat; 3-D alike) */
 COSTS.segXqs = COSTS3.segXqs = () => SET.bo !== 2 ? { k: 'physics', o: { 0: ['×1', 'Only with quantum bonds on'], 1: ['×1', 'Only with quantum bonds on'] } }
