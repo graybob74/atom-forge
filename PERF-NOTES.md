@@ -2084,7 +2084,9 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   atoms twice one to 10⁻⁷ Ha. In the game: two H₂ beside a Na⁺ keep their energy to 5·10⁻⁶ eV over 80 insulated
   steps, the forces are the total energy's slopes to 4·10⁻⁵ eV/Å. What it gets wrong is the basis, not the method:
   H₂ 0.735 Å and 5.55 eV to pull apart (measured 0.741 Å, 4.75), LiH 1.55 Å, 2.73 eV (1.60, 2.52), water 1.025 Å and
-  7.7 eV to atoms (0.958 Å, 10.1): GFN2-xTB is closer for most energies. A bigger basis would mend it but the count
+  7.7 eV to atoms (0.958 Å, 10.1). GFN2-xTB on the same (game's spin-polarized free atoms): H₂ 0.777 Å, 3.38 eV;
+  LiH 1.375 Å, 4.50 eV; water 0.960 Å, 10.57 eV: the exact method closer for H₂ and LiH, GFN2-xTB (fitted to
+  measurements) for water. A bigger basis would mend it but the count
   explodes (water in 6-31G 1.7 million arrangements). Cost, one thread, against GFN2: flat two H₂ 8–11 against 0.7 ms a
   step, water 48–53 against 0.8; 3-D 12–15 against 0.6 and 66 against 0.8 (×15–80). Also fixed on the way: quantum
   methods 3 and 4's CHNO-only rule caught method 5 (`XQ.method >= 3`). Checks: f_139 `fci`, `fcigame`.
