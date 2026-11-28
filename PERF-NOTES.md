@@ -5099,6 +5099,18 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
    ultra-realistic mode and the costly Experimental forces. Those turned on would keep the user's choice instead of
    resetting at each start; the fingerprint suites would be re-pinned. Built in 1.39.3 (the fingerprints needed no
    change: the Node harness leaves the page's settings unapplied).
+121. **A maximum-realism mode** (the owner, 2026-11-28: "add a full realism mode that solves the wave function for every
+   particle and does everything that was avoided due to performance"). Told: an exact wave function for every particle
+   cannot be computed by anything (N particles need a number for every combination: 2^N for N two-level molecules,
+   ~10³⁰ at 100); what can be had is every approximation the game already has turned to its most realistic setting at
+   once. Proposed: one switch (Settings → Experimental) that sets the ultra-realistic mode; GFN2-xTB quantum bonds (an
+   approximate wave function for the molecules' valence electrons) with paired spins; electrons as full waves (flat);
+   quantum nuclei with exact bead forces; continuous bond orders, many-body metals, lone pairs, σ-holes, polarizability
+   by direction, π-stacking, induced charges; full-range partial charges, three-body dispersion, nucleons inside nuclei,
+   atomic magnets, neutrinos meeting matter; charged particles in matter, detailed nuclear collisions, resonance in
+   large rings; photon polarization, Rayleigh scattering, photons as waves; the longer force reach and the shorter
+   longest step. Its slowdown measured on a few setups and shown beside it before it is turned on; off again each start.
+   Waiting for the owner's answer on the scope and "build it".
 
 **Bug test (2026-11-08, the owner: "You are now a bug tester").** Every setup run 90 frames in the headless page with a
 save/load round trip and the Inspect cards; 24 rounds of random placing (12 particles of any kind) and firing (4 shots,
