@@ -5110,6 +5110,11 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
    atomic magnets, neutrinos meeting matter; charged particles in matter, detailed nuclear collisions, resonance in
    large rings; photon polarization, Rayleigh scattering, photons as waves; the longer force reach and the shorter
    longest step. Its slowdown measured on a few setups and shown beside it before it is turned on; off again each start.
+   Then ("even if it's 2^n possibilites, like 4 atoms would be fine"): for a few light atoms the electrons can be solved
+   exactly within a basis set (full configuration interaction, Born–Oppenheimer: H₂, He, LiH, H₄, H₂O in a minimal basis
+   are tens to hundreds of determinants), with the forces from it; on a grid in space it would not do (grid points to
+   the power of the number of electrons: one electron 128², two 128⁴ ≈ 2.7·10⁸, three beyond memory). Proposed as part of
+   121: that exact mode for setups up to about 10 electrons, the rest of the switch's approximations above that.
    Waiting for the owner's answer on the scope and "build it".
 
 **Bug test (2026-11-08, the owner: "You are now a bug tester").** Every setup run 90 frames in the headless page with a
