@@ -5360,7 +5360,9 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
      hands out the page or the app: making it private would not remove the duty, only the easy way of meeting it. Open
      for the owner: the terms of his own code (none stated today), and whether to ask the g-xTB authors or axtb's
      author to confirm the permission its NOTICE quotes (if it did not hold, the g-xTB parts would be GPL-3.0 and the
-     whole game would have to be offered under the GPL).
+     whole game would have to be offered under the GPL). The owner (2026-11-28): "i don't need to ask the
+     authors": axtb's NOTICE is taken as it stands, not to be raised again. His own code's terms: still none stated
+     (he asked what that means; explained, nothing is needed for the game to ship as it is).
    - **For the owner before "build it"**: (1) water clusters 11 % weak, GFN2 better there: both stay to choose; (2)
      spins have to be built before it is offered; (3) there is no JavaScript g-xTB (13,800 lines of Rust): the
      reference would be axtb's own checked values and the fallback GFN2, not a JavaScript twin matched to 1e-12 as the
