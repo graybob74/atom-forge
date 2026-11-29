@@ -1198,6 +1198,24 @@ PARTS.amcf = async (page, check) => { // (1.39.6: antimatter's muon-catalysed fu
   const ok = ['flat', 'd3'].every(k => out[k].fus >= 1 && !out[k].matter && out[k].worst < 0.05) && made >= 1 && dec >= 1 && hm === 0;
   check(ok, `1.39.6 antimatter's muon-catalysed fusion (${out.flat.txt}) and antihypernuclei from a K⁺ in anticarbon (${out.hyp.txt}): nothing of matter made`, '1.39.6 amcf: ' + JSON.stringify(out));
 };
+PARTS.gxset = async (page, check) => { // (item 122, stage 3: g-xTB in Settings: the choice, its note, cost tag and summary; chosen, the world runs on it; kept in a save of the settings)
+  let own = null; if (!page) { const { openPage } = require('./browser'); own = await openPage({ viewport: { width: 1280, height: 860 }, settle: 800 }); page = own.page; }
+  const r = await page.evaluate(async () => {
+    const w = (ms) => new Promise(res => setTimeout(res, ms)), b = () => document.querySelector('#segXq [data-v="6"]'), o = { btn: !!b() && !b().disabled, label: b() ? b().textContent.replace(/×.*/, '').trim() : '', ok: SET_OK.xq.includes(6), def: SET_DEF.xq, real: REAL_MAX().xq };
+    const notes = [...document.querySelectorAll('p.note')].map(p => p.textContent).filter(t => /^g-xTB \(since/.test(t)); o.note = notes.length === 1 && /axtb/.test(notes[0]) && /0\.16 eV/.test(notes[0]) && /11%/.test(notes[0]) && /WebAssembly/.test(notes[0]);
+    loadPreset('empty'); setRunning(false); addMolecule('H2O', 0, 0, 0, 0); addMolecule('O2', 3.4, 0.3, 1, 0); for (const p of W.parts) if (p.k !== NUC) kill(p);
+    setSetting('bo', 2); setSetting('xq', 6); o.set = SET.xq; for (let i = 0; i < 100 && XQ.method !== 6; i++) await w(50); o.method = XQ.method; syncCosts();
+    o.cost = (b().querySelector('.oc') || {}).textContent; o.sum = expSummary();
+    forcesNoEvents(); W.gamma = 0; const E0 = totalEnergy().total, b0 = W.ledger.bath; for (let f = 0; f < 30; f++) { W.dt = chooseDt(); step(W.dt); }
+    o.gx = XQ.gx; o.open = totalEnergy().total - E0 + W.ledger.bath - b0; o.u = XQ.gs ? XQ.gs.u : -1; o.n = W.parts.filter(p => p.bom && !p.dead).length; o.E = BO.E;
+    openSettings('exp'); await w(50); setPrevShow('segXq', null); o.pane = $('setPrevD').textContent;
+    o.pressed = b().getAttribute('aria-pressed') === 'true' || b().classList.contains('on'); hideModal('setModal');
+    setSetting('xq', 2); o.left = XQ.method; o.calcs = GX.calcs.size; setSetting('xq', 6); o.again = XQ.method; setSetting('xq', 1); setSetting('bo', 0); o.back = [XQ.method, BO.on, SET.xq]; loadPreset('empty'); return o; });
+  if (own) { if (own.errors.length) check(false, '', 'item 122 g-xTB settings page errors: ' + own.errors.join(' | ')); await own.browser.close(); }
+  check(r.btn && r.label === 'g-xTB' && r.ok && r.def === 1 && r.real === 5 && r.set === 6 && r.method === 6 && /×1/.test(r.cost || '') && /quantum bonds \(g-xTB\)/.test(r.sum) && r.gx && r.n === 5 && r.u === 2 && Math.abs(r.open) < 5e-3 && r.E < -14.5 && r.E > -16
+    && /g-xTB/.test(r.pane) && r.note && r.pressed && r.left === 2 && r.calcs === 0 && r.again === 6 && r.back[0] === 1 && !r.back[1] && r.back[2] === 1,
+    `item 122 g-xTB in Settings: Experimental → Quantum method has "g-xTB" (cost ${r.cost}, GFN1 staying the normal choice and Maximum realism the exact method); chosen, a water and an O₂ run on it (${(-r.E).toFixed(2)} eV below their atoms, the O₂'s two electrons unpaired, books with the bath within ${Math.abs(r.open).toExponential(0)} eV over 30 steps); the summary says "quantum bonds (g-xTB)", the note gives its measured strengths and weaknesses; back and forth between methods works`, 'item 122 g-xTB settings: ' + JSON.stringify(r));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

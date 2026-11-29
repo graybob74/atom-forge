@@ -34,8 +34,8 @@ LGPL parts and run the game with their version. Everything needed is in this rep
 
 The page and the Windows app also carry `src/wasm/gxtb.wasm`: g-xTB 2.0.1 (T. Froitzheim, M. Müller, A. Hansen,
 S. Grimme, ChemRxiv 2025, doi:10.26434/chemrxiv-2025-bjxvt) as [axtb](https://github.com/atomsforhumanity/axtb)
-computes it, compiled from Rust. It is the game's quantum method 6 (PERF-NOTES, planned item 122: built, not yet
-offered in Settings).
+computes it, compiled from Rust. It is the game's quantum method "g-xTB" (Settings → Experimental → Quantum method; PERF-NOTES, 1.39.6
+and planned item 122).
 
 - axtb (commit 65d0f64a9a8211f73b0738ff908b7a414975f50b) is under LGPL-3.0-or-later. Its `NOTICE` says whose work it
   carries (xtb, tblite, dftd4, mctc-lib, multicharge, g-xTB) and on what terms, among them the permission of g-xTB's

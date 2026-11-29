@@ -118,7 +118,7 @@ PARTS.page = async (page, check) => {
     setSetting('xq', 1); setSetting('bo', 0); out.back = [XQ.method, BO.on]; loadPreset('empty');
     return out;
   });
-  check(r.def === 1 && r.set === 1 && r.m0 === 1 && r.row && r.btns === 3 && r.exp && /×0\.8/.test(r.cost) && /realistic/.test(r.real) && r.m2 === 2 && r.n === 7 && r.E < 0 && /GFN2-xTB/.test(r.sum) && /dipoles and quadrupoles/.test(r.pane) && r.help && r.d3 && r.n3 === 7 && r.m3 === 2 && r.back[0] === 1 && !r.back[1],
+  check(r.def === 1 && r.set === 1 && r.m0 === 1 && r.row && r.btns === 4 && r.exp && /×0\.8/.test(r.cost) && /realistic/.test(r.real) && r.m2 === 2 && r.n === 7 && r.E < 0 && /GFN2-xTB/.test(r.sum) && /dipoles and quadrupoles/.test(r.pane) && r.help && r.d3 && r.n3 === 7 && r.m3 === 2 && r.back[0] === 1 && !r.back[1],
     `1.26 GFN2: Settings → Experimental → Quantum method (GFN1-xTB at start, realistic; GFN2-xTB tagged ${r.cost}); chosen, the hydronium and water run on GFN2 (${r.n} members), in 3-D too (${r.n3}); the Speed test's line and the side pane say so; Help mentions it`, '1.26 GFN2 page: ' + JSON.stringify(r));
 };
 

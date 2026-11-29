@@ -2114,6 +2114,22 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   (one thread, a step): flat water 268 → 48–53 ms, 3-D water 457 → 66, two H₂ 21 → 8–11 (flat), 30 → 12–15 (3-D);
   Maximum realism two H₂ 0.58 → 0.28 s (flat), 0.77 → 0.24 s (3-D), one water 7.5 → 1.4 s. The central differences
   stay as the check (`o.numeric`). Check: f_139 `fci` (analytic against numerical).
+- **g-xTB in Settings** (the owner, 2026-11-28: "build it"; planned item 122, stage 3). Settings → Experimental →
+  Quantum method has a fourth choice, "g-xTB", beside GFN1-xTB (still the normal one), GFN2-xTB and Exact. Its note
+  gives what was measured (bond lengths 0.014 Å off against GFN2's 0.031, atomization 0.16 eV against 1.76, barriers
+  0.27 against 0.81; water clusters 11% too loose, H + H₂ 0.21 eV for 0.42, OH + H₂ with no barrier, HNC 0.30 above
+  HCN for 0.66), that it keeps the spins itself (the Spins choice is not asked) and that it needs WebAssembly; the
+  description pane and the summary line ("quantum bonds (g-xTB)") name it. Cost tag, measured on one thread against
+  GFN1 with a hydronium and five or eleven waters: flat 14.9 against 7.7 ms a step (19 atoms) and 63 against 63 (37
+  atoms), ×1–1.9; in 3-D 13.2 against 9.0 and 59 against 46, ×1.3–1.5 (GFN2 there: 10.4, 46, 9.4, 37). The module is
+  compiled when the choice is first made (the method changes a moment later, the members leaving under the old one
+  and joining under the new, booked as any change of method); where the browser has no WebAssembly the button is
+  disabled. `SET_OK.xq` takes 6, so a saved choice comes back. Maximum realism still takes the exact method with
+  GFN2-xTB past its limit: whether g-xTB should stand in there instead is the owner's to say. Quantum nuclei run with
+  it (eight beads, two waters: no miss), each bead a calculation from the cluster's one calculator, the spin state not
+  changed while beads are on. Check: `f_139` `gxset` (the page: the button, note, cost, summary; a water and an O₂ on
+  it, 15.18 eV below their atoms, O₂'s two electrons unpaired, books 1e-7 eV over 30 steps; back and forth between
+  methods). `f_126q`'s page check counts four buttons now (it fails here on main for its Help sentence, as before).
 - **g-xTB, stage 2: spins** (the owner, 2026-11-28: "just build spins for now"; planned item 122). Stage 1 kept a
   cluster's electrons paired (one unpaired when the count is odd), so a bond pulled apart did not end as two radicals,
   O₂ was a singlet 1.30 eV too high and a lone O atom 2.58 eV above its own free atom. axtb computes one spin state at
@@ -5461,8 +5477,9 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
    - **Built so far (1.39.6, stage 1)**: the module with the outside potential, quantum method 6 in the game's pass
      (flat and 3-D, the books, the fall-back step), its checks, the notices; see 1.39.6. **Left, in this order**:
      ~~(2) the game's spin handling~~ built (1.39.6, stage 2: a spin state per cluster, changed when a neighbour lies
-     lower, not the spin-free Fermi level first proposed: g-xTB runs at 0 K, where that has no smooth form); (3) the Settings entry "g-xTB" with its Help text and cost
-     tag, Maximum realism, saves; (4) the measured comparison in the page (speed against GFN2 at 6, 19, 37 atoms on
+     lower, not the spin-free Fermi level first proposed: g-xTB runs at 0 K, where that has no smooth form); ~~(3) the
+     Settings entry~~ built (1.39.6: the choice, its note, cost tag, summary; Maximum realism left on the exact
+     method, the owner to say otherwise); left: (4) the measured comparison in the page (speed against GFN2 at 6, 19, 37 atoms on
      the owner's machine) and the release.
 123. **Slow charged particles in flight pulled by the charges around them** (the owner, 2026-11-28, a picture of an
    electron sitting beside a μ⁺: "electrons … don't attract"). Everything in W.exo flies straight between events

@@ -44,7 +44,7 @@ The owner tests it on Windows (Ryzen 7950X3D, 16 threads, RTX 3090) and reports 
     analytic forces, membership and its energy booking (`boSync`); `BO` itself is made in engine.js.
   - `bometal.js` (built right after bo.js) — Experimental bond orders for metals (1.25): a many-body metal model, `MBO`.
   - `sites.js` (built right after bometal.js) — Experimental directional forces (1.26): off-atom charge sites (lone pairs, σ-holes, π clouds), `SITES`; a correction after the kernels, in JavaScript.
-  - `gxtb.js` (built right before bo.js) — g-xTB for quantum bonds (item 122, method 6, not yet in Settings): `GX`, the
+  - `gxtb.js` (built right before bo.js) — g-xTB for quantum bonds (item 122, 1.39.6: method 6, Settings → Experimental → Quantum method): `GX`, the
     loader of `src/wasm/gxtb.wasm`; its pass and its spin states (`gxPass`, `gxSpin`, `gxBook`) are in bo.js. That module is built from `gx/` (axtb's Rust crates with Atom Forge's marked changes,
     `gx/README.md`; LGPL: keep `gx/axtb/NOTICE`, `gx/CRATES.md` and THIRD-PARTY-NOTICES.md in step with it) by
     `gxtb.yml` on a working branch, like the kernel; reference values from the unchanged axtb program (`tools/gxref.js`).
