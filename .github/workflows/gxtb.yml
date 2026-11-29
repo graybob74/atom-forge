@@ -1,0 +1,48 @@
+# Builds the g-xTB module (gx/: axtb's g-xTB 2.0.1 with Atom Forge's wrapper, Rust) to WebAssembly.
+# Runs when gx/ changes on a working branch and by hand (Actions → "g-xTB module" → Run workflow); the module is checked
+# against the unchanged axtb program's numbers (tests/fixtures/gxtb-ref.json), attached to the run as the artifact
+# "gxtb-wasm" and committed to the branch as src/wasm/gxtb.wasm (build.js embeds it in the page).
+name: g-xTB module
+on:
+  push:
+    branches-ignore: [main]   # (built on a working branch and merged with it, as the kernel is)
+    paths: ['gx/**', '.github/workflows/gxtb.yml']
+  workflow_dispatch:
+jobs:
+  gxtb:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: gx }
+      - name: Build (one thread, an ordinary memory of its own; six WASI imports that src/gxtb.js supplies)
+        working-directory: gx
+        run: cargo build --release --lib --target wasm32-wasip1 --locked
+      - name: Check the module and write the report
+        run: |
+          mkdir -p src/wasm
+          cp gx/target/wasm32-wasip1/release/atom_forge_gxtb.wasm src/wasm/gxtb.wasm
+          node -e "
+            const fs=require('fs'); const b=fs.readFileSync('src/wasm/gxtb.wasm'); const m=new WebAssembly.Module(b); const out=[];
+            out.push('built from ' + process.env.GITHUB_SHA + ' (' + b.length + ' bytes) with ' + require('child_process').execSync('rustc --version').toString().trim());
+            out.push('imports ' + WebAssembly.Module.imports(m).map(e=>e.module+'.'+e.name).join(' '));
+            out.push('exports ' + WebAssembly.Module.exports(m).map(e=>e.name+':'+e.kind).join(' '));
+            console.log(out.join('\n')); fs.writeFileSync('src/wasm/GXTB-REPORT.txt', out.join('\n') + '\n');"
+          node tests/f_139.js gxtb
+      - name: Commit the module to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/wasm/gxtb.wasm src/wasm/GXTB-REPORT.txt
+          git diff --cached --quiet && echo "module unchanged" || (git commit -m "gxtb.wasm: built from ${GITHUB_SHA::7}" && git push origin HEAD:${GITHUB_REF_NAME})
+      - uses: actions/upload-artifact@v6
+        with:
+          name: gxtb-wasm
+          path: |
+            src/wasm/gxtb.wasm
+            src/wasm/GXTB-REPORT.txt

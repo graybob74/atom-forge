@@ -6550,7 +6550,7 @@ const KEYS = [['Simulation', [['Space', 'Play / pause'], ['.', 'One frame'], ['R
   ['Selection', [['Ctrl+C / Ctrl+V', 'Copy / paste'], ['Ctrl+A', 'Select all'], ['Delete', 'Delete the selected particle']]],
   ['Help', [['?', 'This list'], ['Shift+F10, menu key', 'Quick menu at the mouse'], ['Long press', 'Quick menu (touch, pen)']]]];
 /* Help (0.70): getting started, moving around, keeping, and what the simulation does and does not do. */
-function openHelp() { $('helpVer').textContent = `Atom Forge ${document.title.replace(/^Atom Forge /, '')}.`; showModal('helpModal'); }
+function openHelp() { $('helpVer').textContent = `Atom Forge ${document.title.replace(/^Atom Forge /, '')}.`; const lt = $('licText'); if (lt && !lt.textContent && typeof AF_NOTICES === 'string') lt.textContent = AF_NOTICES; showModal('helpModal'); } // (1.39.6: the notices and licence texts of other people's work, embedded by build.js)
 function openKeys() {
   const tools = TOOLS.filter(t => t.key && t.key.length === 1).map(t => [t.key3 ? `${t.key} (3-D: ${t.key3})` : t.key, t.name]);
   $('keysList').innerHTML = [['Tools', tools], ...KEYS].map(([h, rows]) => `<h4>${esc(h)}</h4>` + rows.map(([k, d]) => `<div><span>${esc(d)}</span><kbd>${esc(k)}</kbd></div>`).join('')).join('');
