@@ -8,8 +8,8 @@
    opts.wasm                 false: without the WebAssembly kernel (the JavaScript kernels alone); 'plain': the module on an ordinary memory */
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
-const ENGINE = ['molecules.gen.js', 'objects.gen.js', 'objects3.gen.js', 'data.js', 'info.js', 'atomic.js', 'solver.js', 'orbitals.js', 'wasm.js', 'engine.js', 'xtb.js', 'fci.js', 'bo.js', 'bometal.js', 'sites.js', 'fwave.js', 'xforces.js', 'pold.js', 'bec.js', 'threads.js', 'hep.js', 'props.js', 'chips.js'];
-const ALL = ['molecules.gen.js', 'objects.gen.js', 'objects3.gen.js', 'setshots.gen.js', 'data.js', 'info.js', 'atomic.js', 'solver.js', 'orbitals.js', 'wasm.js', 'engine.js', 'xtb.js', 'fci.js', 'bo.js', 'bometal.js', 'sites.js', 'fwave.js', 'xforces.js', 'pold.js', 'bec.js', 'threads.js', 'hep.js', 'props.js', 'chips.js', 'render.js', 'gl.js', 'view3d.js', 'builder.js', 'design.js', 'ui.js'];
+const ENGINE = ['molecules.gen.js', 'objects.gen.js', 'objects3.gen.js', 'data.js', 'info.js', 'atomic.js', 'solver.js', 'orbitals.js', 'wasm.js', 'engine.js', 'xtb.js', 'fci.js', 'gxtb.js', 'bo.js', 'bometal.js', 'sites.js', 'fwave.js', 'xforces.js', 'pold.js', 'bec.js', 'threads.js', 'hep.js', 'props.js', 'chips.js'];
+const ALL = ['molecules.gen.js', 'objects.gen.js', 'objects3.gen.js', 'setshots.gen.js', 'data.js', 'info.js', 'atomic.js', 'solver.js', 'orbitals.js', 'wasm.js', 'engine.js', 'xtb.js', 'fci.js', 'gxtb.js', 'bo.js', 'bometal.js', 'sites.js', 'fwave.js', 'xforces.js', 'pold.js', 'bec.js', 'threads.js', 'hep.js', 'props.js', 'chips.js', 'render.js', 'gl.js', 'view3d.js', 'builder.js', 'design.js', 'ui.js'];
 const strip = (s) => s.replace(/^'use strict';\s*/m, '').replace(/if \(typeof module !== 'undefined'\) module\.exports = [\s\S]*?;\s*$/m, '');
 const STUB = `const document = { readyState: 'complete', getElementById: () => null, querySelector: () => null, querySelectorAll: () => [],
   createElement: () => ({ style: {}, getContext: () => null, classList: { add() {}, remove() {}, toggle() {} } }), addEventListener() {} };
@@ -23,7 +23,7 @@ function seeded(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-let _n = 0;
+let _n = 0, _gxB64;
 function load(files, opts = {}) {
   if (files === 'all') files = ALL;
   if (!files) files = ENGINE;
@@ -33,7 +33,12 @@ function load(files, opts = {}) {
   const wasmFile = path.join(ROOT, 'src', 'wasm', 'kernel.wasm'), plainFile = path.join(ROOT, 'src', 'wasm', 'kernel-plain.wasm');
   const wasmConst = `const KERNEL_WASM_B64 = ${opts.wasm !== false && fs.existsSync(wasmFile) ? JSON.stringify(fs.readFileSync(wasmFile).toString('base64')) : 'null'};\n` +
     `const KERNEL_PLAIN_WASM_B64 = ${opts.wasm !== false && fs.existsSync(plainFile) ? JSON.stringify(fs.readFileSync(plainFile).toString('base64')) : 'null'};\nglobalThis.WK_FORCE_PLAIN = ${opts.wasm === 'plain'};\n`; // (opts.wasm === 'plain': the module on an ordinary memory, as a page without shared memory gets it)
-  let src = wasmConst + files.map(f => strip(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'))).join('\n');
+  // the g-xTB module (src/wasm/gxtb.wasm), read once and handed over as a global: 3 MB of text are not parsed again by every load (opts.gxtb === false: a page without it)
+  const gxFile = path.join(ROOT, 'src', 'wasm', 'gxtb.wasm');
+  if (_gxB64 === undefined) _gxB64 = fs.existsSync(gxFile) ? fs.readFileSync(gxFile).toString('base64') : null;
+  globalThis.__AF_GXTB_B64 = opts.gxtb === false ? null : _gxB64;
+  const gxConst = 'const GXTB_WASM_B64 = globalThis.__AF_GXTB_B64;\n';
+  let src = wasmConst + gxConst + files.map(f => strip(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'))).join('\n');
   if (files.includes('ui.js')) src = src.replace(/^if \(document\.readyState === 'loading'\).*$/m, '');
   if (opts.patch) { const s2 = opts.patch(src); if (s2 === src) throw new Error('patch changed nothing'); src = s2; }
   const dir = path.join(ROOT, 'tests', '.tmp');

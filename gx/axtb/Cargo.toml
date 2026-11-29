@@ -1,0 +1,54 @@
+# Atom Forge: the workspace of the five axtb crates carried here (gx/README.md). Upstream: commit 65d0f64 of
+# https://github.com/atomsforhumanity/axtb; its Python module, command line, driver, GFN-FF and the patched x86 kernels
+# (third_party) are not carried.
+[workspace]
+resolver = "2"
+members = ["crates/base", "crates/axtb", "crates/d4", "crates/solvation", "crates/gxtb"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.89"
+# every crate (LICENSE, NOTICE)
+license = "LGPL-3.0-or-later"
+authors = ["Colton Hicks"]
+repository = "https://github.com/atomsforhumanity/axtb"
+homepage = "https://github.com/atomsforhumanity/axtb"
+
+# The crates of the workspace, by path here and by version on crates.io (published in this
+# order: axtb-base, axtb-d4, axtb-solvation, axtb, axtb-gfnff, axtb-gxtb, axtb-driver, axtb-cli).
+[workspace.dependencies]
+axtb-base = { path = "crates/base", version = "=0.2.0" }
+axtb = { path = "crates/axtb", version = "=0.2.0" }
+axtb-d4 = { path = "crates/d4", version = "=0.2.0" }
+axtb-solvation = { path = "crates/solvation", version = "=0.2.0" }
+axtb-gxtb = { path = "crates/gxtb", version = "=0.2.0" }
+
+# Lints for every crate ([lints] workspace = true in each). Allowed on purpose: index loops over
+# several arrays at once and long argument lists are the clearest form of the numerical kernels,
+# and literals keep the digits of the published parameter tables.
+[workspace.lints.clippy]
+needless_range_loop = "allow"
+too_many_arguments = "allow"
+excessive_precision = "allow"
+
+# debug = 1 keeps line tables for profiling; release artifacts use the dist profile below
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+debug = 1
+
+# The release CLI binary: the release profile without debug info, stripped
+# (`cargo build --profile dist -p axtb-cli` writes target/dist/axtb). The wheels are stripped by
+# maturin (`strip = true` in crates/axtb-py/pyproject.toml).
+[profile.dist]
+inherits = "release"
+debug = false
+strip = true
+
+[profile.dev]
+opt-level = 1
+
+# Patched copies of two faer dependencies that scan every CPU's sysfs cache files at
+# start-up; see third_party/README.md. Remove when upstream releases a fix.

@@ -4,3 +4,4 @@ desktop/src-tauri/target/
 desktop/src-tauri/gen/
 tests/.tmp/
 kernel/target/
+gx/target/

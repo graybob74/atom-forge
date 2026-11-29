@@ -1020,6 +1020,91 @@ PARTS.hypohad = async (page, check) => { // (1.39.6: strangelets, sexaquarks, R-
   const ok = ['flat', 'd3'].every(k => Object.values(out[k]).every(v => v.turned && v.dE < 1e-6)) && out.lep.near <= 3.2 && out.lep.mu > out.lep.near && out.lep.far >= 1.2;
   check(ok, `1.39.6 strangelets and sexaquarks bounce off each other and turn off nuclei, the books exact at each hit (flat and 3-D); a free electron no bigger than ${out.lep.near} px zoomed in, a muon ${out.lep.mu.toFixed(2)} (an electron was 50 px beside a 2.3 px muon)`, '1.39.6 hypohad: ' + JSON.stringify(out));
 };
+PARTS.notices = async (page, check) => { // (1.39.6: other people's work named in Help, the notices and licence texts in the page and beside the Windows app)
+  const fs = require('fs'), root = path.join(__dirname, '..'), files = ['THIRD-PARTY-NOTICES.md', 'COPYING.LESSER', 'COPYING', 'LICENSES/Apache-2.0.txt', 'gx/axtb/NOTICE', 'gx/CRATES.md'];
+  const have = files.every(f => fs.existsSync(path.join(root, f))), built = fs.readFileSync(path.join(root, 'dist', 'atom-forge.html'), 'utf8');
+  const stage = fs.readFileSync(path.join(root, 'tools', 'stage-app.js'), 'utf8'), staged = files.every(f => stage.includes("'" + f + "'"));
+  let own = null; if (!page) { const { openPage } = require('./browser'); own = await openPage({ viewport: { width: 1280, height: 860 }, settle: 800 }); page = own.page; }
+  const r = await page.evaluate(async () => {
+    const w = (ms) => new Promise(res => setTimeout(res, ms)); openHelp(); await w(50);
+    const d = $('licDet'), t = $('licText'), h = $('helpModal').textContent, o = { sec: /Other people’s work/.test(h), lgpl: /GNU Lesser General Public License, version 3 or later/.test(h), repo: /github\.com\/graybob74\/atom-forge/.test(h), det: !!d, closed: !!d && !d.open };
+    if (d) { d.open = true; await w(50); const tx = t.textContent, b = t.getBoundingClientRect(), hb = document.querySelector('#helpModal .hbody').getBoundingClientRect();
+      Object.assign(o, { len: tx.length, notices: /tblite/.test(tx) && /simple-dftd3/.test(tx) && /dftd4/.test(tx) && /mctc-lib/.test(tx), axtb: /axtb: upstream work/.test(tx) && /explicit permission to use g-xTB/.test(tx) && /Thomas Froitzheim and Stefan Grimme/.test(tx) && /65d0f64a9a8211f73b0738ff908b7a414975f50b/.test(tx) && /faer \| 0\.22/.test(tx), gxHelp: /g-xTB 2\.0\.1/.test(h) && /axtb/.test(h), lgplText: /GNU LESSER GENERAL PUBLIC LICENSE\s+Version 3, 29 June 2007/.test(tx), gplText: /GNU GENERAL PUBLIC LICENSE\s+Version 3, 29 June 2007/.test(tx), apache: /Apache License\s+Version 2\.0, January 2004/.test(tx), fits: b.width > 200 && b.width <= hb.width && t.scrollHeight > t.clientHeight });
+      d.open = false; }
+    hideModal('helpModal'); return o; });
+  if (own) { if (own.errors.length) check(false, '', '1.39.6 notices page errors: ' + own.errors.join(' | ')); await own.browser.close(); }
+  check(have && staged && /const AF_NOTICES = "/.test(built) && r.sec && r.lgpl && r.repo && r.det && r.closed && r.notices && r.axtb && r.gxHelp && r.lgplText && r.gplText && r.apache && r.fits && r.len > 50000,
+    `1.39.6 other people's work: Help names the LGPL parts (tblite, simple-dftd3, dftd4) and the repository, and axtb (g-xTB), and holds the notices, axtb's own notice with the g-xTB authors' permission, the module's Rust crates and the LGPL, GPL and Apache texts (${r.len} characters, folded until opened); the same six files are staged beside the Windows app's page`,
+    '1.39.6 notices: ' + JSON.stringify({ have, staged, built: /const AF_NOTICES = "/.test(built), ...r }));
+};
+PARTS.gxtb = async (page, check) => { // (item 122: the g-xTB module itself, against the unchanged axtb program's numbers; its outside potential)
+  const ref = require('./fixtures/gxtb-ref.json'), X = load(null, { seed: 1 }), GX = X.GX; X.gxLoad();
+  if (!GX.on) { check(false, '', 'item 122 g-xTB module: not loaded (' + GX.note + ')'); return; }
+  const EH = GX.EH, B = GX.BOHR, o = { dE: 0, dg: 0, dq: 0, n: 0 };
+  GX.ACC = 1; // (the program's own thresholds, for its own numbers)
+  for (const m of Object.values(ref.mols)) { const r = GX.energy(m.Z, m.xyz, m.q, null, { grad: true }); o.n++;
+    o.dE = Math.max(o.dE, Math.abs(r.E / EH - m.E)); for (let i = 0; i < m.Z.length; i++) { o.dq = Math.max(o.dq, Math.abs(r.q[i] - m.charges[i])); for (let c = 0; c < 3; c++) o.dg = Math.max(o.dg, Math.abs(r.g[i][c] * B / EH - m.grad[i][c])); } }
+  check(o.n === 9 && o.dE < 1e-9 && o.dg < 1e-9 && o.dq < 1e-9,
+    `item 122 g-xTB: the module (WebAssembly, with Atom Forge's changes) gives the unchanged axtb program's g-xTB 2.0.1 on ${o.n} molecules, ions and a radical (energies within ${o.dE.toExponential(0)} Eh, gradients ${o.dg.toExponential(0)} Eh/bohr, charges ${o.dq.toExponential(0)})`, 'item 122 g-xTB reference: ' + JSON.stringify(o));
+  // the outside potential: E gains sum q v, dE/dv_A = q_A, and the forces are still the energy's slopes
+  GX.ACC = 1e-5; X.gxForget();
+  { const m = ref.mols.water_dimer, n = m.Z.length, v = m.Z.map((z, i) => 0.03 * Math.sin(1.7 * i + 0.3) + 0.01), r = GX.energy(m.Z, m.xyz, m.q, null, { grad: true, vext: v }), r0 = GX.energy(m.Z, m.xyz, m.q, null, {});
+    let sum = 0, dq = 0, dg = 0; for (let i = 0; i < n; i++) sum += r.q[i] * v[i] * EH;
+    for (let a = 0; a < n; a++) { const vp = v.slice(), vm = v.slice(); vp[a] += 1e-4; vm[a] -= 1e-4; dq = Math.max(dq, Math.abs((GX.energy(m.Z, m.xyz, m.q, null, { vext: vp }).E - GX.energy(m.Z, m.xyz, m.q, null, { vext: vm }).E) / (2e-4 * EH) - r.q[a])); }
+    const d = 3e-4; for (let a = 0; a < n; a++) for (let c = 0; c < 3; c++) { const e = [-2, -1, 1, 2].map((k) => { const x = m.xyz.map((q) => q.slice()); x[a][c] += k * d; return GX.energy(m.Z, x, m.q, null, { vext: v }).E; }); dg = Math.max(dg, Math.abs((e[0] - 8 * e[1] + 8 * e[2] - e[3]) / (12 * d) - r.g[a][c])); }
+    const pol = r.E - r.Eext - r0.E;
+    check(Math.abs(r.Eext - sum) < 1e-9 && dq < 1e-6 && dg < 1e-6 && pol > 1e-4 && pol < 0.5,
+      `item 122 g-xTB: an outside potential at each atom (the charges around the quantum atoms) enters the calculation: dE/dv = the atom's charge (within ${dq.toExponential(0)}), the forces are the energy's slopes with it (${dg.toExponential(0)} eV/Å), the electrons give way (their own energy up ${pol.toFixed(3)} eV)`, 'item 122 g-xTB outside potential: ' + JSON.stringify({ Eext: r.Eext, sum, dq, dg, pol })); }
+  // free atoms in their lowest spin state, at g-xTB's own 0 K: water's atomization energy (10.08 eV from experiment, without zero-point energy)
+  GX.ACC = 0.01; X.gxForget();
+  { const w = ref.mols.water, At = GX.atomE(8) + 2 * GX.atomE(1) - GX.energy(w.Z, w.xyz, 0, null, {}).E, O = GX.atomE(8) / EH;
+    check(Math.abs(At - 10.08) < 0.15 && Math.abs(O + 75.07663) < 1e-4, `item 122 g-xTB: free atoms in their lowest spin state (O −75.0766 Eh, a triplet): water takes ${At.toFixed(2)} eV to take apart (10.08 measured)`, 'item 122 g-xTB atoms: ' + JSON.stringify({ At, O })); }
+};
+PARTS.gxgame = async (page, check) => { // (item 122: g-xTB as the game's quantum method 6: books, forces, 3-D, the same run twice, a step it does not settle, a page without the module)
+  const go = (X, k) => { const W = X.W; for (let i = 0; i < k; i++) { W.dt = X.chooseDt(); X.step(W.dt); } };
+  const mk = (seed, build, o = {}) => { const X = load('all', { seed, ...o }), W = X.W; if (o.d3) { X.PRESETS.empty.build(); X.setBox(20, 20); X.world3d(20); } build(X); for (const p of W.parts) if (p.k !== X.NUC) X.kill(p); if (o.d3) X.settleOverlaps(); X.boQmMethod(6); X.boSet(2); X.forcesNoEvents(); W.gamma = 0; return X; };
+  const slopes = (X, dims) => { const W = X.W; X.forcesNoEvents(); const all = W.parts.filter(p => !p.dead && p.k === X.NUC), Fs = all.map(p => [X.S.fx[p.i], X.S.fy[p.i], X.S.fz[p.i]]); let worst = 0; const PE = () => X.totalEnergy().pe;
+    all.forEach((p, u) => { for (let c = 0; c < dims; c++) { const A = 'xyz'[c], x0 = p[A]; p[A] = x0 + 1e-3; X.gridTouch(); const e1 = PE(); p[A] = x0 - 1e-3; X.gridTouch(); const e2 = PE(); p[A] = x0; X.gridTouch(); worst = Math.max(worst, Math.abs(-(e1 - e2) / 2e-3 - Fs[u][c])); } }); X.forcesNoEvents(); return worst; };
+  const ions = (X) => { X.addMolecule('H2O', 0, 0, 0, 0); X.addMolecule('H2O', 2.9, 0.2, 1, 0); X.addAtom('Na', -3.2, -2, { charge: 1, T: 0 }); X.addAtom('Cl', 3.5, 3.4, { charge: -1, T: 0 }); };
+  const state = (X) => X.W.parts.map(p => [p.x, p.y, p.vx, p.vy]).flat(), same = (a, b) => a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
+  { const X = mk(2, ions), W = X.W, o = { method: X.XQ.method, gx: X.XQ.gx, mem: W.parts.filter(p => p.bom && !p.dead).length, E: X.BO.E, bonds: X.XQ.pq.filter(q => q.n > 0.5).length };
+    o.dF = slopes(X, 2); const E0 = X.totalEnergy().total; go(X, 100); o.drift = X.totalEnergy().total - E0; o.miss = X.XQ.gxMiss || 0; o.fails = X.XQ.fails;
+    check(o.method === 6 && o.gx && o.mem === 6 && o.bonds === 4 && o.E < -18.5 && o.E > -21 && o.dF < 3e-4 && Math.abs(o.drift) < 3e-4 && !o.miss && !o.fails,
+      `item 122 g-xTB in the game (quantum method 6): two waters beside Na⁺ and Cl⁻ are six members with four O–H bonds, ${(-o.E).toFixed(2)} eV below their atoms; forces are the energy's slopes (${o.dF.toExponential(0)} eV/Å) and the insulated books keep to ${Math.abs(o.drift).toExponential(0)} eV over 100 steps`, 'item 122 g-xTB game: ' + JSON.stringify(o)); }
+  { const a = mk(3, ions), b = mk(3, ions), c = mk(3, ions); go(a, 40); go(b, 40); for (let i = 0; i < 40; i++) { go(c, 1); c.totalEnergy(); c.totalEnergy(); }
+    const ab = same(state(a), state(b)), ac = same(state(a), state(c));
+    check(ab && ac, 'item 122 g-xTB: the same setup run twice gives the same run to the last bit, also with the energy read twice after every step (a measurement leaves the next step\'s start alone)', 'item 122 g-xTB reproducible: ' + JSON.stringify({ ab, ac })); }
+  { const X = mk(3, (Y) => { Y.addMolecule('H2O', 0, 0, 0, 300); Y.addMolecule('NH3', 3.0, 0.4, 1, 300); }, { d3: true }), W = X.W; go(X, 30);
+    const o = { d3: !!W.d3, z: Math.max(...W.parts.filter(p => !p.dead).map(p => Math.abs(p.z))), dF: slopes(X, 3) }; const E0 = X.totalEnergy().total; go(X, 100); o.drift = X.totalEnergy().total - E0; o.gx = X.XQ.gx;
+    check(o.d3 && o.gx && o.z > 0.2 && o.dF < 3e-4 && Math.abs(o.drift) < 3e-4, `item 122 g-xTB in 3-D: water and ammonia in space (atoms up to ${o.z.toFixed(1)} Å out of the plane): forces are the slopes in all three directions (${o.dF.toExponential(0)} eV/Å), books within ${Math.abs(o.drift).toExponential(0)} eV over 100 steps`, 'item 122 g-xTB 3-D: ' + JSON.stringify(o)); }
+  { // a step g-xTB does not settle is GFN2-xTB's, the jump between the two methods booked to the bath both ways (here forced: one iteration allowed for three steps)
+    const X = mk(2, (Y) => { Y.addMolecule('H2O', 0, 0, 0, 300); Y.addMolecule('H2O', 2.9, 0.2, 1, 300); Y.addAtom('Na', -3.2, -2, { charge: 1, T: 0 }); }), W = X.W, GX = X.GX, T = () => X.totalEnergy().total;
+    go(X, 20); const E0 = T(), b0 = W.ledger.bath, o = {};
+    GX.MAXIT = 1; X.gxForget(); go(X, 3); o.gfn2 = !X.XQ.gx; o.miss = X.XQ.gxMiss; o.jump = T() - E0; o.open1 = o.jump + W.ledger.bath - b0;
+    GX.MAXIT = 250; X.gxForget(); go(X, 20); o.back = X.XQ.gx; o.swaps = GX.swaps; o.end = T() - E0; o.open2 = o.end + W.ledger.bath - b0;
+    check(o.gfn2 && o.miss === 3 && o.back && o.swaps === 2 && Math.abs(o.jump) > 0.3 && Math.abs(o.open1) < 0.03 && Math.abs(o.open2) < 0.01,
+      `item 122 g-xTB: three steps it was not let settle were GFN2-xTB's; the ${Math.abs(o.jump).toFixed(2)} eV between the two methods went to the heat bath and came back (books open by ${Math.abs(o.open1).toExponential(0)} eV meanwhile, ${Math.abs(o.open2).toExponential(0)} eV after)`, 'item 122 g-xTB fallback: ' + JSON.stringify(o)); }
+  { const X = load('all', { seed: 2, gxtb: false }); X.boQmMethod(2); X.boQmMethod(6); const o = { method: X.XQ.method, want: X.XQ.want, on: X.GX.on };
+    const Y = load('all', { seed: 2 }); Y.boQmMethod(6); Y.boQmMethod(2); o.left = Y.XQ.method; o.calcs = Y.GX.calcs.size;
+    check(o.method === 2 && o.want === 6 && !o.on && o.left === 2 && o.calcs === 0, 'item 122 g-xTB: without the module (or without WebAssembly) choosing it leaves the method as it was; leaving it drops its calculators', 'item 122 g-xTB no module: ' + JSON.stringify(o)); }
+  { // a hot mixture of eight molecules, 22 atoms, 150 steps
+    const X = load('all', { seed: 6 }), W = X.W; ['H2', 'O2', 'H2', 'H2O', 'CH4', 'O2', 'H2', 'NH3'].forEach((m, i) => X.addMolecule(m, -6 + 4 * (i % 4) + 0.3 * X.rnd(), -2.5 + 5 * Math.floor(i / 4) + 0.3 * X.rnd(), 6.28 * X.rnd(), 0));
+    for (const p of W.parts) if (p.k !== X.NUC) X.kill(p); X.boQmMethod(6); X.boSet(2); for (const p of W.parts) if (p.k === X.NUC && !p.dead) { const s = Math.sqrt(8.617e-5 * 2500 / p.m); p.vx = s * X.gauss(); p.vy = s * X.gauss(); }
+    X.forcesNoEvents(); W.gamma = 0; const E0 = X.totalEnergy().total, b0 = W.ledger.bath; let worst = 0; for (let i = 0; i < 150; i++) { go(X, 1); worst = Math.max(worst, Math.abs(X.totalEnergy().total - E0 + W.ledger.bath - b0)); }
+    const o = { mem: W.parts.filter(p => p.bom && !p.dead).length, worst, miss: X.XQ.gxMiss || 0, fails: X.XQ.fails, it: X.XQ.it / X.XQ.calls, traps: X.GX.traps };
+    check(o.mem === 22 && o.worst < 0.02 && !o.fails && !o.traps && o.miss <= 2, `item 122 g-xTB: eight molecules (22 atoms) at 2500 K for 150 steps: every step settled (${o.it.toFixed(0)} SCF iterations a step, ${o.miss} left to GFN2-xTB), books within ${o.worst.toExponential(0)} eV`, 'item 122 g-xTB mixture: ' + JSON.stringify(o)); }
+  // in the page: the module is compiled when the method is first chosen (off the main thread), the method changes when it is ready
+  let own = null; if (!page) { const { openPage } = require('./browser'); own = await openPage({ viewport: { width: 1280, height: 860 }, settle: 800 }); page = own.page; }
+  const r = await page.evaluate(async () => {
+    const w = (ms) => new Promise(res => setTimeout(res, ms)), o = { had: typeof GXTB_WASM_B64 === 'string' && GXTB_WASM_B64.length, early: GX.on };
+    PRESETS.empty.build(); addMolecule('H2O', 0, 0, 0, 300); addMolecule('H2O', 2.9, 0.2, 1, 300); for (const p of W.parts) if (p.k !== NUC) kill(p);
+    const m0 = XQ.method; boSet(2); boQmMethod(6); o.atOnce = XQ.method; for (let i = 0; i < 100 && XQ.method !== 6; i++) await w(50);
+    o.method = XQ.method; o.note = GX.note; forcesNoEvents(); W.gamma = 0; const E0 = totalEnergy().total; for (let i = 0; i < 30; i++) { W.dt = chooseDt(); step(W.dt); }
+    o.gx = XQ.gx; o.drift = totalEnergy().total - E0; o.E = BO.E; o.bonds = XQ.pq.filter(q => q.n > 0.5).length; boQmMethod(m0); boSet(0); PRESETS.empty.build(); return o; });
+  if (own) { if (own.errors.length) check(false, '', 'item 122 g-xTB page errors: ' + own.errors.join(' | ')); await own.browser.close(); }
+  check(r.had > 2e6 && !r.early && r.method === 6 && r.gx && r.bonds === 4 && Math.abs(r.drift) < 3e-4 && r.E < -18.5 && r.E > -21,
+    `item 122 g-xTB in the page: the module (${(r.had * 0.75 / 1e6).toFixed(1)} MB, carried in the page) is compiled only when the method is chosen; two waters then run on it (${(-r.E).toFixed(2)} eV below their atoms, books within ${Math.abs(r.drift).toExponential(0)} eV over 30 steps)`, 'item 122 g-xTB page: ' + JSON.stringify(r));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

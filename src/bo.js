@@ -1037,6 +1037,7 @@ function boSet(v) {
   const on = !!v, qm = v === 2;
   if (on === BO.on && qm === BO.qm) return;
   if (BO.on && qm !== BO.qm && W.parts.length) { BO.on = false; boSync(); } // (the other model: every member leaves first, then joins again)
+  if (GX.on) gxForget(); XQ.gref = null;
   BO.on = on; BO.qm = qm; XQ.qsh = null; XQ.qsh1 = null; XQ.sig = ''; XQ.pq.length = 0; XQ.ids = null; XQ.pv = null;
   for (const p of W.parts) { p._dq = 0; p._dqv = 0; }
   if (W.parts.length) { boSync(); if (on) BO.any = true; }
@@ -1044,11 +1045,16 @@ function boSet(v) {
 /* The quantum method (1.26): 1 GFN1-xTB, 2 GFN2-xTB (3 Atom Forge xTB, not offered; 4 GFN2 (Atom Forge fit)). With quantum bonds on, the members leave under the one and join
    under the other (boSync books each change's energy to the bath, as switching models does). */
 function boQmMethod(m) {
-  m = m === 2 || m === 3 || m === 4 || m === 5 ? m : 1; // (3: Atom Forge xTB, 4: GFN2 (Atom Forge fit), 1.26; 5: exact, full CI, with GFN2-xTB past its limit, 1.39.6)
+  m = m === 2 || m === 3 || m === 4 || m === 5 || m === 6 ? m : 1; // (3: Atom Forge xTB, 4: GFN2 (Atom Forge fit), 1.26; 5: exact, full CI, with GFN2-xTB past its limit, 1.39.6; 6: g-xTB, item 122)
+  XQ.want = m;
+  /* (item 122) g-xTB is a module of its own, compiled when first asked for: until it is ready (at once in Node, a moment
+     later in a page) the method stays as it was, and where it cannot be (no WebAssembly) it stays for good. */
+  if (m === 6 && !GX.on && !gxLoad()) { if (GX.loading) GX.loading.push((ok) => { if (ok && XQ.want === 6) boQmMethod(6); }); return; }
   if (m === XQ.method) return;
   const was = BO.on && BO.qm && W.parts.length;
   if (was) { BO.on = false; boSync(); }
-  XQ.method = m; XQ.qsh = null; XQ.qsh1 = null; XQ.sig = ''; XQ.pq.length = 0; XQ.ids = null; XQ.pv = null;
+  if (XQ.method === 6) gxForget();
+  XQ.gref = null; XQ.method = m; XQ.qsh = null; XQ.qsh1 = null; XQ.sig = ''; XQ.pq.length = 0; XQ.ids = null; XQ.pv = null;
   if (was) { BO.on = true; boSync(); BO.any = true; }
 }
 
@@ -1070,12 +1076,13 @@ const XQ = { method: 1, max: 40, maxAO: 160, maxCost: 160 * 160 * 160, maxIt: 40
   spin: 0, pv: null, pvSig: '', lamMax: 1.02, flips: 0, flipE: 0, ids: null, maxItCold: 120 }; // (spin polarization, 1.26: XQ.spin; the stability probe's direction pv; branch switches flips, their energy to the bath flipE)
 /* the method's form, spins and parameters (Atom Forge xTB, 1.26: its own parameters on GFN1's or GFN2's form, always
    with polarized spins, as it was fitted) */
-const xqB = () => XQ.method === 3 ? XTB.AF.base : XQ.method === 4 || XQ.method === 5 ? 2 : XQ.method; // (5: full CI where it fits, GFN2-xTB past it, 1.39.6)
+const xqB = () => XQ.method === 3 ? XTB.AF.base : XQ.method === 4 || XQ.method === 5 || XQ.method === 6 ? 2 : XQ.method; // (5: full CI where it fits, GFN2-xTB past it, 1.39.6; 6: g-xTB, GFN2-xTB for a step it does not settle, item 122)
 const xqSp = () => XQ.method === 3 ? XTB.AF.ws : XQ.method === 4 ? XTB.AF2.ws : XQ.spin; // (method 5's GFN2 past the limit: the spins chosen) // (4: GFN2 (Atom Forge fit), the second refit, 1.26: GFN2's form, always polarized, as fitted)
 const xqPar = () => XQ.method === 3 ? XTB.AF.par : XQ.method === 4 ? XTB.AF2.par : null;
 function qmAtomE(Z, fci) {
+  if (fci === 2) { const k = 8000 + Z; let e = XQ.eAtom.get(k); if (e === undefined) { e = GX.atomE(Z); XQ.eAtom.set(k, e); } return e; } // (g-xTB's free atom, its lowest spin state, item 122)
   if (fci) { const k = 7000 + Z; let e = XQ.eAtom.get(k); if (e === undefined) { e = FCI.atomE(Z); XQ.eAtom.set(k, e); } return e; } // (full CI's free atom, in every spin: its lowest, 1.39.6)
-  const key = (XQ.method === 4 ? 6000 : XQ.method === 3 ? 5000 : (XQ.method === 2 || XQ.method === 5 ? 1000 : 0) + (XQ.spin ? 2000 : 0)) + Z; // (5's GFN2 past its limit: GFN2's atoms, 1.39.6) // (each method's own free atoms, 1.26; spin-polarized in their lowest spin state)
+  const key = (XQ.method === 4 ? 6000 : XQ.method === 3 ? 5000 : (XQ.method === 2 || XQ.method === 5 || XQ.method === 6 ? 1000 : 0) + (XQ.spin ? 2000 : 0)) + Z; // (5's GFN2 past its limit: GFN2's atoms, 1.39.6) // (each method's own free atoms, 1.26; spin-polarized in their lowest spin state)
   let e = XQ.eAtom.get(key);
   if (e === undefined) {
     const f = xqB() === 2 ? XTB.gfn2Energy : XTB.gfn1Energy, sw = xqSp(), par = xqPar();
@@ -1129,7 +1136,7 @@ function xqGuessById(mem, Z) {
   return any ? g : null;
 }
 /* a member's orbitals under the method chosen (GFN2 gives hydrogen one, GFN1 two): what a calculation's cost grows with */
-const xqNAO = (Z) => xqB() === 2 ? XTB.nAO2(Z) : XTB.nAO(Z);
+const xqNAO = (Z) => XQ.method === 6 && GX.on ? Math.max(GX.nAO(Z), XTB.nAO2(Z)) : xqB() === 2 ? XTB.nAO2(Z) : XTB.nAO(Z); // (g-xTB: its own basis, or GFN2's where that is the larger: a step it does not settle is GFN2's)
 /* the potential (eV per unit charge) at each member from the non-members: the kernel's pair coefficients (qeqC), as bfPhiOthers */
 function qmPhi(mem, phi) {
   const QP = S.qp, Q = S.q;
@@ -1203,6 +1210,10 @@ function qmPass(forces) {
      do, and boSync books that change as any. */
   const useF = XQ.method === 5 && FCI.fits(Z, charge); XQ.fci = useF;
   if (useF) return fciPass(mem, Z, xyz, charge, anyV ? vext : null, forces, t0, sig);
+  /* (item 122) g-xTB: the module's calculation. A step it does not settle (warm, then from its own start) is GFN2-xTB's,
+     below, and the jump between the two methods' energies at the same place is booked by gxBook, both ways. */
+  XQ.gx = false;
+  if (XQ.method === 6 && GX.on) { const Eg = gxPass(mem, Z, xyz, charge, anyV ? vext : null, forces, t0, sig); if (Eg !== null) return Eg; }
   const qmE = xqB() === 2 ? XTB.gfn2Energy : XTB.gfn1Energy; // (GFN2-xTB, 1.26: its D4 dispersion is inside, self-consistent)
   const sp = !!xqSp(), same = XQ.sig === sig, newer = XQ.method !== 1 || sp; // (1.26: GFN2 and spin polarization start a changed cluster from its members' last state, and a cold one with more iterations)
   const g0 = same ? (newer && !forces ? XQ.qsh : xqGuess()) : newer ? xqGuessById(mem, Z) : null; // (1.26: a measurement starts from the last step's own state, which is where it measures between steps)
@@ -1257,10 +1268,52 @@ function qmPass(forces) {
     }
     if (sp) { const g = new Float64Array(3 * n), x = new Float64Array(3 * n); for (let m = 0; m < n; m++) for (let c = 0; c < 3; c++) { g[3 * m + c] = (gq[m][c] || 0) + (gd ? gd[m][c] || 0 : 0); x[3 * m + c] = xyz[m][c]; } if (r.converged) XQ.ref = { sig, E, g, x, step: W.step }; } // (where this step's cluster was, if it settled: a fallback within the next five steps books from it; an unsettled step's energy is no place to measure from)
     for (const q of XQ.pq) { if (q.n < 0.2) continue; const w = XQ_K * Math.min(q.n, 3) * (q.a.im + q.b.im); if (w > _stiff) _stiff = w; } // (a bond's stiffness, for the step: about 50 eV/Å² an order, O–H 49, C=O 75, C≡C 100)
+    if (XQ.method === 6 && GX.on) gxBook(0, sig, E, gq, xyz); // (a step g-xTB did not settle, item 122)
   }
   return E;
 }
 const XQ_K = 50;
+/* g-xTB's pass (item 122): as qmPass's end, from the module (src/gxtb.js; its dispersion is inside). Paired spins, or
+   one unpaired electron when the count is odd. null when it does not settle: the step is then GFN2-xTB's. */
+function gxPass(mem, Z, xyz, charge, vext, forces, t0, sig) {
+  const n = mem.length, QP = S.qp, d3 = W.d3, o = { grad: forces, vext, sig, measure: !forces };
+  let r, it = 0;
+  try { r = GX.energy(Z, xyz, charge, null, o); it = r.iterations; if (!r.converged) { r = GX.energy(Z, xyz, charge, null, { ...o, cold: true }); it += r.iterations; } } catch (e) { r = null; }
+  if (!r || !r.converged) { if (forces) XQ.gxMiss = (XQ.gxMiss || 0) + 1; return null; }
+  XQ.gx = true;
+  if (forces) { XQ.calls++; XQ.it += it; XQ.ms += performance.now() - t0; XQ.sig = ''; XQ.qsh = null; XQ.ref = null; XQ.unsettled = false; } // (GFN2's warm starts are not this step's)
+  let E = r.E - r.Eext; for (let m = 0; m < n; m++) E -= qmAtomE(Z[m], 2); // (the outside potential's energy is the kernel's pairs')
+  for (let m = 0; m < n; m++) { const p = mem[m], q = r.q[m]; QP[p.i] = q - p.q; p.qpol = q - p.q; p.qf = 0; p.qi = 0; }
+  const Bd = r.bonds;
+  for (let a = 0; a < n; a++) for (let b = 0; b < a; b++) {
+    const nb = Bd[a * n + b]; if (!(nb > 0.1)) continue;
+    const dx = xyz[a][0] - xyz[b][0], dy = xyz[a][1] - xyz[b][1], dz = xyz[a][2] - xyz[b][2];
+    XQ.pq.push({ a: mem[a], b: mem[b], n: nb, r: d3 ? Math.sqrt(dx * dx + dy * dy + dz * dz) : Math.hypot(dx, dy) });
+  }
+  BO.np = XQ.pq.length; BO.E = E;
+  if (forces) {
+    const FX = S.fx, FY = S.fy, FZ = S.fz, g = r.g;
+    for (let m = 0; m < n; m++) { const i = mem[m].i; FX[i] -= g[m][0]; FY[i] -= g[m][1]; if (d3) FZ[i] -= g[m][2]; }
+    for (const q of XQ.pq) { if (q.n < 0.2) continue; const w = XQ_K * Math.min(q.n, 3) * (q.a.im + q.b.im); if (w > _stiff) _stiff = w; }
+    gxBook(1, sig, E, g, xyz);
+  }
+  return E;
+}
+/* Which method a g-xTB cluster's step was (1 g-xTB, 0 GFN2-xTB for a step g-xTB did not settle), and the jump when it
+   changes: the energy now, against the last step's carried along its own slope to the positions now (E + g·Δx, second
+   order in the move), to the heat bath, as switching models; so the books stay closed over a step of the other method.
+   Not with path-integral beads (each bead a place of its own) and not inside a change being measured (boSync books it). */
+function gxBook(kind, sig, E, g, xyz) {
+  const ref = XQ.gref, n = xyz.length, d3 = W.d3 ? 3 : 2;
+  if (ref && ref.kind !== kind && ref.sig === sig && W.step - ref.step <= 1 && !XQ.hold && !PI.on) {
+    let Er = ref.E; for (let m = 0; m < n; m++) for (let c = 0; c < d3; c++) Er += ref.g[3 * m + c] * (xyz[m][c] - ref.x[3 * m + c]);
+    const dd = E - Er; W.ledger.bath -= dd; BO.bath -= dd; GX.swaps++; GX.swapE += dd;
+  }
+  if (PI.on) { XQ.gref = null; return; }
+  const gf = new Float64Array(3 * n), x = new Float64Array(3 * n);
+  for (let m = 0; m < n; m++) for (let c = 0; c < 3; c++) { gf[3 * m + c] = g[m][c] || 0; x[3 * m + c] = xyz[m][c]; }
+  XQ.gref = { sig, kind, E, g: gf, x, step: W.step };
+}
 /* The full CI's pass (1.39.6): as qmPass's end, from FCI.energy (no dispersion: the minimal basis has none to give). */
 function fciPass(mem, Z, xyz, charge, vext, forces, t0, sig) {
   const n = mem.length, QP = S.qp, d3 = W.d3;

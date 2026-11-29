@@ -1,0 +1,3 @@
+built from a39fb9e0ed9dd1e5f02c3a6715ce1f3a1765b732 (2204204 bytes) with rustc 1.100.1 (20ddd0171 2026-11-25)
+imports wasi_snapshot_preview1.environ_get wasi_snapshot_preview1.environ_sizes_get wasi_snapshot_preview1.clock_time_get wasi_snapshot_preview1.fd_write wasi_snapshot_preview1.proc_exit wasi_snapshot_preview1.sched_yield
+exports memory:memory _initialize:function gx_alloc:function gx_dealloc:function gx_drop:function gx_error:function gx_nao:function gx_new:function gx_reset:function gx_sp:function

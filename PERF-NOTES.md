@@ -2114,6 +2114,72 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   (one thread, a step): flat water 268 → 48–53 ms, 3-D water 457 → 66, two H₂ 21 → 8–11 (flat), 30 → 12–15 (3-D);
   Maximum realism two H₂ 0.58 → 0.28 s (flat), 0.77 → 0.24 s (3-D), one water 7.5 → 1.4 s. The central differences
   stay as the check (`o.numeric`). Check: f_139 `fci` (analytic against numerical).
+- **g-xTB as a quantum-bonds method, stage 1: the module and method 6, not yet in Settings** (planned item 122; the
+  owner, 2026-11-28: "build it along with the other things that needed my ok"). g-xTB 2.0.1 as axtb computes it
+  (Rust, LGPL-3.0-or-later) is in the page as a WebAssembly module of its own, and the quantum pass can run on it.
+  - *The module.* `gx/axtb/` holds the five axtb crates g-xTB needs, from upstream commit 65d0f64, with two changes
+    marked in the source (`gx/README.md`): an outside potential per atom (the charges around the quantum atoms:
+    `E_ext = Σ v_A q_A`, `v_A` added to every shell of atom A in the SCF and in the gradient), and the orbital count.
+    `gx/src/lib.rs` is the wrapper (one calculator per cluster; a single point starts from the calculator's last
+    converged state; a measurement puts that state back). Built for `wasm32-wasip1`: `src/wasm/gxtb.wasm`, 2.20 MB
+    (the workflow's build, rustc 1.100.1; the same numbers as a local build with 1.97), +3.0 MB on the page
+    (6.18 → 9.17 MB); `.github/workflows/gxtb.yml` builds and checks it on a working branch as
+    `wasm.yml` does the kernel. `src/gxtb.js` (`GX`) supplies its six WASI imports (a clock that stands still, so
+    nothing in it differs from run to run) and compiles it only when the method is first chosen, off the main thread
+    in a page.
+  - *Checked.* Against the unchanged axtb program built from its own source (`tools/gxref.js`,
+    `tests/fixtures/gxtb-ref.json`: water, ammonia, a bent methane, OH⁻, the OH radical, H₃O⁺, CO₂, the water dimer,
+    HCl beside NaCl): energies within 3e-14 Eh, gradients 1e-13 Eh/bohr, charges 2e-12. The outside potential:
+    dE/dv_A = q_A within 2e-9, forces against five-point slopes 3e-9 eV/Å with it (3e-9 without).
+  - *In the game* (`gxPass` in bo.js, as the exact method's pass): `boQmMethod(6)`. Two waters beside Na⁺ and Cl⁻:
+    −19.39 eV against their atoms, forces = slopes to 4e-5 eV/Å (the 1e-3 Å difference's own error; GFN2 shows 5e-5),
+    insulated books 4e-5 eV over 100 steps; in 3-D (water and ammonia) 4e-8 eV over 100 steps. Eight molecules, 22
+    atoms, at 2500 K for 150 steps: every step settled (11 SCF iterations a step), books within 2e-3 eV, 20 ms a step
+    here (two cores). The same setup run twice is the same to the last bit, also with the energy read twice after
+    every step. (The unchanged game's GFN2 with spins off does not settle that mixture at all: 401 unsettled
+    calculations in 300 steps, the books 238 eV out at worst; with g-xTB none.)
+  - *Free atoms and the electronic temperature.* g-xTB runs at its own 0 K (whole occupations), not the 300 K the
+    game's GFN methods use: its atoms are fitted so. At 300 K an oxygen atom's two unpaired electrons smear over its
+    three p orbitals and it comes out 1.90 eV higher (−75.0067 against −75.0766 Eh), and two waters came out 23.87 eV
+    below their atoms instead of 20.07. With 0 K and each atom in its lowest spin state, water takes 10.02 eV to take
+    apart (10.08 measured).
+  - *A step that does not settle* (250 iterations warm, then 250 from g-xTB's own start; axtb returns no result then)
+    is GFN2-xTB's, as proposed, and the jump between the two methods' energies goes to the heat bath, both ways
+    (`gxBook`: the energy now against the last step's carried along its slope). Forced for three steps on two waters
+    and Na⁺: 7.85 eV out and back, the books open by 1e-2 eV meanwhile and 2e-3 eV after. None of the runs above
+    needed it. Without WebAssembly or without the module the method cannot be chosen: it stays as it was.
+  - *Not done, and why it is not in Settings yet.* Spins: a cluster has paired electrons, or one unpaired when the
+    count is odd. So a bond pulled apart does not end as two radicals (H₂'s paired and triplet curves cross at 1.97 Å,
+    0.45 eV up: Phase 1), O₂ is a singlet, and a lone atom among the members is not in its ground state. The game's
+    spin handling for it (one Fermi level for both spins, the probe) is stage 2, in the Rust. Also left: the Settings
+    entry, Help, the cost tags, Maximum realism, the worker threads (the pass runs on the main thread, as every
+    quantum method), the fall-back step's jump with path-integral beads (not booked), a version bump.
+  - Tests: `f_139.js` parts `gxtb` (the module) and `gxgame` (the game and the page); both fail on the game before.
+    `tools/runtests.js` copies the notice files into its snapshot (the build needs them now; without, "BUILD FAILED").
+    The whole suite on the session's machine (2 cores, 75 minutes): 70 of 85 jobs passed at once, `t_page` and
+    `f_bug125` alone, and 13 failed alone: `t_features` (10 checks), `t_3d` (picking: hover), `t_collider` (linear
+    p + p̄ energy), `t_settings` (3), `f_126q`, `f_126x`, `f_rp1`, `f_rp5`, `f_rp7` (2), `f_feat1`, `f_134`, `f_136`,
+    `f_set1271`. Unchanged eff4ec5 run alone on the same machine fails the same 13 jobs on the same checks (and no
+    fewer), so none is this change's; whether they are that machine's (its headless browser) or main's own was not
+    gone into.
+- **Other people's work named, its licences with every copy** (the owner, 2026-11-28: "Atom Forge is public so just do
+  whatever you can to avoid breaking lisence rules"; then "build it along with the other things that needed my ok").
+  The page and the Windows app have carried LGPL code since 1.22 (the JavaScript translations of tblite, simple-dftd3
+  and dftd4 behind quantum bonds; tables from mctc-lib, Apache-2.0), credited in source comments only, and the
+  repository had no licence file at all. The LGPL asks for a notice with every copy, the GPL and LGPL texts beside it,
+  and the means to run the work with a changed library. Now: `COPYING.LESSER`, `COPYING`, `LICENSES/Apache-2.0.txt` and
+  `THIRD-PARTY-NOTICES.md` (what came from where, that the translations are LGPL-3.0-or-later, what was changed, how to
+  rebuild) in the repository, a README section; Help ends with "Other people's work" (the LGPL parts, the right to
+  change them, github.com/graybob74/atom-forge as plain text: the page has no outside links) and a fold-out with the
+  notices and the three licence texts (`AF_NOTICES`, embedded by build.js: +60 kB, so a page handed on alone still
+  carries them; `#licDet`, `#licText`, filled when Help first opens); `tools/stage-app.js` puts the same four files
+  beside the page inside the Windows app (`desktop/dist-app/licenses/`). Only the quantum-bonds code was gone through:
+  the desktop shell's crates and the data tables are not in the notices yet. The owner's own terms for the rest of the
+  game are his to state (none are stated). With the g-xTB module (above) two more texts go with every copy: axtb's
+  own `NOTICE`, whole (whose work it carries, and the g-xTB authors' permission of 13 November 2026 for its g-xTB parts
+  under the LGPL), and `gx/CRATES.md`, the 35 other Rust crates compiled into the module with their MIT texts
+  (`node tools/gxnotices.js`); 95 kB of notices in all, six files beside the Windows app's page. Help names axtb too.
+  Check: `f_139` `notices` (fails on 1.39.5: no section, no texts).
 - **Hypotheticals in Made here** (the owner: "are hypotheticals shown in made here? if not add them"). They were: the
   ones the game makes (black holes, Z′, leptoquark pairs and single leptoquarks from collisions with hypothetical
   particles on) go through tally/noteMade like any product (60 boosted 100 TeV p p collisions: BH, Z′, LQ, L̄Q listed).
@@ -5208,10 +5274,106 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
    the power of the number of electrons: one electron 128², two 128⁴ ≈ 2.7·10⁸, three beyond memory). Proposed as part of
    121: that exact mode for setups up to about 10 electrons, the rest of the switch's approximations above that.
    Built in 1.39.6 ("Build it", 2026-11-28): the exact solver (fci.js) and the switch.
-122. **A fast and accurate quantum method** (the owner, 2026-11-28: "create your own solver method that is fast and
-   effective for this game", then "shouldnt it be wasm rust"). Handed to a separate session with a prompt: compare a
-   learned correction to GFN2-xTB, the exact method with a bigger basis and selected CI, and a re-tuned GFN2-xTB on a
-   benchmark, then report and wait for "build it"; the build's heavy loops in the Rust kernel.
+122. **A new quantum-bonds method: g-xTB in the WebAssembly kernel** (the owner, 2026-11-28: "design a new
+   quantum-bonds method for the game that is both fast and accurate: much closer to reality than GFN2-xTB … and the
+   exact full-CI method …, while staying near GFN2-xTB's speed"; Phase 1, research and measurement only: nothing in the
+   game changed, nothing committed). Measured outside the game (scripts and outputs in the Phase 1
+   bundle, atom-forge-phase1-results.zip; references: GMTKN55, CC-BY-4.0, and CCSD(T) by PySCF), every method through
+   one interface, geometries optimized by each:
+   - **Compared**, mean absolute errors (GFN2 = GFN2-xTB with polarized spins, as the game takes it; a = GFN2 plus a
+     learned correction, my prototype; b = the exact method in cc-pVTZ, as frozen-core CCSD(T); c = method 3; g = g-xTB
+     2.0.1): 10 bond lengths 0.031 / a 0.006 / b 0.003 (7 bonds) / c 0.018 / g 0.014 Å; atomization of 24 molecules
+     1.76 / 0.42 / 0.29 (6 molecules) / 0.36 / 0.16 eV; 17 barriers 0.81 / 0.46 / – / 0.48 / 0.27; 8 reaction energies
+     1.88 / 0.63 / – / 0.90 / 0.32. H + H₂ (0.42): 0.03 / 0.25 / 0.43 / 0.57 / 0.21; HCN → HNC barrier and energy
+     (2.09, 0.66): 3.16, 0.86 / 2.75, 0.84 / 2.07, 0.65 / 2.56, 0.91 / 2.23, 0.30; O₃ → O₂ + O (1.15): 4.63 / 1.84 / –
+     / 1.81 / 1.06; water dimer (0.217 eV, 2.919 Å): 0.215, 2.836 / 0.225, 2.847 / – / 0.268, 2.788 / 0.212, 2.912;
+     H₃O⁺·H₂O (1.453): 1.399 / 1.228 / – / 1.273 / 1.281; LiH (1.596 Å, 2.52 eV): 1.374, 4.50 / fitted / 1.608, 2.44 /
+     1.456, 5.73 / 1.667, 2.76.
+   - **On 710 published reactions of H/C/N/O species** (W4-11, BH76, WATER27, S22 and 30 more GMTKN55 subsets, at most
+     30 atoms; GFN2 against g-xTB 2.0.1): atomization 1.92 against 0.18 eV (70), BH76 0.75 against 0.20 (38), other
+     barriers 0.22 against 0.14 (73), reaction energies 0.43 against 0.10 (231), water clusters 0.14 against 0.38 (27),
+     non-covalent pairs 0.046 against 0.036 (102), conformers 0.045 against 0.014 (140), proton affinities 7.1 against
+     0.11 (17; GFN2's is a constant offset in how it counts a bare proton), radical cations 2.65 against 0.39 (12). The
+     run reproduces 1.26's held-out table for GFN2 (2.14, 0.69, 0.125, 0.033).
+   - **The proton between two waters has a reference now** (the planar profile of gxref.js, frozen-core
+     CCSD(T)/cc-pVTZ): 0.205 eV at O–O 2.7 Å, 0.37 at 2.8 Å. GFN2 0.041 / 0.123, GFN1 0.084 / 0.214 (1.26), g-xTB 2.0.1
+     0.103 / 0.222, g-xTB v1.1 0.157 / 0.292: every one of them lets the proton across too easily.
+   - **g-xTB is axtb's** (github.com/atomsforhumanity/axtb, commit 65d0f64, built from source: a Rust GFN2-xTB and
+     g-xTB v1.1 and 2.0.1 with analytic gradients, Mayer bond orders and restarts; LGPL-3.0-or-later, its g-xTB parts
+     and parameters on a written permission of T. Froitzheim and S. Grimme of 13 Nov 2026 that its NOTICE quotes; I
+     read the NOTICE, not the permission). Its 2.0.1 gives the numbers of the owner's May build to the digit (H + H₂
+     0.21, the proton 0.103 / 0.222, hexazine no barrier and 6.95 eV). The downloaded g-xTB program was not run.
+   - **Speed** (one thread, the quantum pass alone, along the game's own frames, SCF accuracy 0.01, median of three
+     rounds): two H₂ 0.60 ms (GFN2 JavaScript, polarized) / 1.26 (g-xTB, WebAssembly); one water 0.54 / 0.95; H₃O⁺ and
+     5 waters 7.3 / 13.4; H₃O⁺ and 11 waters 32.1 / 49.6: ×1.5–2.1. axtb's GFN2 in WebAssembly against the JavaScript
+     paired: 3.9 against 5.4 ms and 14.8 against 21.2 (×1.4). The JavaScript pass with polarized spins by profile (19
+     and 37 atoms): integrals (shellBlocks) 19 and 13 %, gfn2Energy itself 14 and 12, af_sym_eig 11 and 17 (the only
+     part that shows as WebAssembly), solveChannel and channelDensity 7 and 18, spinSCC 7 and 6, d4Three 3 and 7: about
+     80 % still JavaScript, so its own port to Rust at 2–3× would give ×1.7–2.1 overall.
+   - **Size**: axtb compiles unchanged for wasm32-wasip1 (six imports: clock, environment, exit; a stand-in for them
+     ran it in Node, energies as native to 8 digits). g-xTB 2.0.1 alone 2.48 MB (0.85 MB gzipped), 3.3 MB as base64 in
+     the page (6.13 MB today; the kernel 0.20 MB); built for size 2.23 MB but 1.5–2 times slower. Over the 1 MB hoped
+     for.
+   - **Checked**: forces against the energy's slopes 2e-7 eV/Å (water) and 7e-7 (19 atoms); a plain velocity-Verlet run
+     of the 19-atom world from rest (0.22 fs, 300 steps, 0.78 eV of motion gained) keeps its books to 2e-4 eV at worst,
+     −8e-5 at the end; one water 1e-6. 20 cold starts of 10 loose C/N/O/H atoms: 3 unsettled in 250 iterations, none
+     with a 3,000 K electronic temperature.
+   - **What g-xTB gets wrong**: water clusters past the dimer about 11 % too weakly bound (trimer 0.61 against 0.69 eV,
+     a 20-mer 7.6 against 8.6, H₃O⁺(H₂O)₃ 3.00 against 3.32; OH⁻·H₂O too strong, 1.54 against 1.15), where GFN2 is
+     better; H + H₂ 0.21; OH taking a hydrogen from H₂, CH₄ or NH₃ without a barrier (−0.17, −0.14, −0.20 against 0.23,
+     0.27, 0.15); HNC 0.30 above HCN instead of 0.66; LiH 1.667 Å. And as axtb stands the number of unpaired electrons
+     is fixed: H₂ pulled apart with paired electrons climbs above two atoms past 1.85 Å (+3.3 eV at 4 Å), the paired
+     and the two-unpaired curves cross at 1.97 Å, 0.45 eV above two atoms (two H atoms meeting would face a hump that
+     is not there); O₂ beside two waters is 1.28 eV lower with two unpaired electrons.
+   - **The other candidates.** (a) The learned correction (pair and three-body terms of the positions, 230 weights, 4
+     KB, +0.06–0.11 ms a step; fitted on 499 of those reactions, 66 points of my own CCSD(T) curves and the zero
+     force at
+     6,204 coordinates of reference geometries) is about 4 times closer than GFN2 on
+     held-out atomization and BH76 barriers (0.47 and 0.19; reaction energies 0.23 against 0.39) and keeps the game's books (forces the total energy's slopes
+     to 7e-7 eV/Å flat, 2e-6 in 3-D; 19 atoms 5e-4 eV over 200 steps against 2e-4), but it stays behind g-xTB, leaves
+     ions as GFN2 has them, makes water clusters a little worse (0.155 against 0.125), moves with the fit's weights
+     (water dimer O–O 2.67 or 2.85 Å), and outside its data adds eV with nothing behind it (loose-atom soups 0.5 eV on
+     average; squeezed to 0.8 Å 29 eV and 113 eV/Å while its switches are half-way; switching an eV-sized correction
+     off is itself a cliff). The published one of this kind (AIQM2: eight neural networks on ANI-1ccx's 489,571 CCSD(T)
+     structures, H/C/N/O, 0.10 eV on barriers) is megabytes and eight evaluations a step. (b) The exact method in a
+     bigger basis is right for two to four electrons and out of reach past them: cc-pVDZ 0.88 eV off on atomization,
+     cc-pVTZ 0.29; water's integrals alone 575 ms in cc-pVDZ, its arrangements 2.8 billion. (c) Methods 3 and 4
+     measured again: as 1.26 left them.
+   - **Proposed**: g-xTB 2.0.1 as `XQ.method` 6 beside GFN1, GFN2 and Exact, from axtb's Rust in the kernel module
+     (wasm.yml), the others untouched bit for bit. To build, in this order: the module in the kernel build (shared
+     memory and the rebuilt standard library not tried yet) with an outside potential per atom, which axtb does not
+     have, checked against axtb's reference values and its own slopes; the game's spin handling in the Rust (one Fermi
+     level for both spins, the probe), without which bonds do not break into radicals rightly; the pass in bo.js (a
+     changed cluster starting from its members' last state, free atoms, books, the menu, cost tags, tests); worker
+     threads and 3-D. Several sessions. Fallback to GFN2 where a calculation does not settle and on pages without
+     WebAssembly, booked as a method change.
+   - **Licences** (the owner, 2026-11-28: "Atom Forge is public so just do whatever you can to avoid breaking lisence
+     rules"). Checked: the repository had no licence file or notice at all, though the page and the Windows app already
+     carry LGPL code (the JavaScript ports of tblite, simple-dftd3 and dftd4; credited in source comments only). Added
+     with this entry, no change to the game: `COPYING.LESSER`, `COPYING`, `LICENSES/Apache-2.0.txt` (mctc-lib),
+     `THIRD-PARTY-NOTICES.md` (what came from where, that the ports are LGPL-3.0-or-later, how to rebuild with changed
+     ones) and a README section. The notice in Help, the texts in the page and beside the Windows
+     app: built in 1.39.6 (its entry above). For g-xTB: every crate compiled into the module is MIT, Apache-2.0 or alike except axtb's
+     own five (LGPL-3.0-or-later); the build has to keep the changed axtb source public (a fork or `kernel/axtb/`),
+     copy its NOTICE whole, list the crates' notices, and add its entry to THIRD-PARTY-NOTICES.md. The repository
+     staying public is what lets anyone rebuild the game with a changed library, which the LGPL requires of whoever
+     hands out the page or the app: making it private would not remove the duty, only the easy way of meeting it. Open
+     for the owner: the terms of his own code (none stated today), and whether to ask the g-xTB authors or axtb's
+     author to confirm the permission its NOTICE quotes (if it did not hold, the g-xTB parts would be GPL-3.0 and the
+     whole game would have to be offered under the GPL).
+   - **For the owner before "build it"**: (1) water clusters 11 % weak, GFN2 better there: both stay to choose; (2)
+     spins have to be built before it is offered; (3) there is no JavaScript g-xTB (13,800 lines of Rust): the
+     reference would be axtb's own checked values and the fallback GFN2, not a JavaScript twin matched to 1e-12 as the
+     brief asked; (4) the rule of this list's "For 1.26" entry ("g-xTB in the game only when its source and parameters are public
+     (tblite…)") is met through axtb, not tblite, on the permission its NOTICE quotes; (5) +3.3 MB on the page. GFN2's
+     own loops in Rust (×1.7–2.1 by the profile) is a separate item to ask for. "Build it along with the other things that needed my ok"
+     (2026-11-28): on the proposals above (the reference axtb's checked values, the fallback GFN2).
+   - **Built so far (1.39.6, stage 1)**: the module with the outside potential, quantum method 6 in the game's pass
+     (flat and 3-D, the books, the fall-back step), its checks, the notices; see 1.39.6. **Left, in this order**:
+     (2) the game's spin handling in the Rust (a spin-free Fermi level, the stability probe and its bath booking), then
+     the H₂ and O₂ curves and the radical mixtures again; (3) the Settings entry "g-xTB" with its Help text and cost
+     tag, Maximum realism, saves; (4) the measured comparison in the page (speed against GFN2 at 6, 19, 37 atoms on
+     the owner's machine) and the release.
 123. **Slow charged particles in flight pulled by the charges around them** (the owner, 2026-11-28, a picture of an
    electron sitting beside a μ⁺: "electrons … don't attract"). Everything in W.exo flies straight between events
    (turned only by magnets, nuclei passed, matter's slowing): a μ⁺, π⁺, K⁺, (μα)⁺ or strangelet at eV energies feels no
