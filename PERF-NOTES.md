@@ -2055,9 +2055,12 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   carbon: "it looks like 4 zincs are bonded but it says only 3 are and then there are other lines"). Under bond orders
   (continuous or quantum) lines were drawn from order 0.15 (boDrawBonds, boBonds) but an atom joined its neighbour's
   molecule only from 0.5 (boNbrs): a zinc held by Zn–Zn orders 0.40 and 0.34 was drawn bonded and left out of the
-  formula (CZn₃, 5 lines, 3 counted). Now one threshold, `BO_LINK` = 0.3 (the order the members' clusters and the soft
-  wall already went by), for the lines, the molecule (its name, Inspect, the hover box) and the count: CZn₄, 5 lines,
-  5 counted. Display and naming only; the forces are the same. Check: f_139 `bolink`. (f_126q expects the 4th Quantum
+  formula (CZn₃, 5 lines, 3 counted). Now a line starts at order 0.3 (`BO_LINK`, the order the members' clusters and
+  the soft wall already went by) and fades in to whole by 0.5 (`fade`, smooth, in every drawing path: 2-D canvas,
+  WebGL by its width, 3-D), so a bond forming or breaking grows or thins (the owner, next: "those lines pop in and out
+  of existence"); it counts for the molecule, the hover box, Inspect and the particle view's electron pairs once half
+  drawn, at 0.4 (`BO_COUNT`): CZn₄, the 4 lines at least half drawn its 4 bonds, the fifth (0.34) faint. Display and
+  naming only; the forces are the same. Check: f_139 `bolink`. (f_126q expects the 4th Quantum
   method button, g-xTB's.)
 - **Bug fix: quantum bonds and bond orders did not show in the hover box, Inspect or the particle view** (the owner:
   "when something bonds with the new xtb, you can see the bonds but you can't see them in particle view or on the little

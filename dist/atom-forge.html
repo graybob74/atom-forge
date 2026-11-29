@@ -25242,13 +25242,15 @@ const boPairQ = (k) => BO.qm ? XQ.pq[k] : ({ a: BF.mem[BF.pa[k]], b: BF.mem[BF.p
    but it says only 3 are and then there are other lines") One order makes a bond for everything shown: the lines drawn,
    the molecule an atom is in (its name, Inspect, the hover box) and the bonds counted. Lines were drawn from 0.15 and
    molecules joined from 0.5, so a Zn joined by orders 0.40 and 0.34 was drawn bonded and left out of the molecule's
-   formula. Now both 0.3, the order the members' clusters (bfClusters) and the soft wall already go by. */
-const BO_LINK = 0.3;
+   formula. Now a line starts at 0.3 (the order the members' clusters and the soft wall already go by) and fades in to
+   whole by 0.5, so a bond forming or breaking grows or thins instead of flicking on and off (the owner: "those lines
+   pop in and out of existence"); it counts for the molecule and the hover box once half drawn, at 0.4. */
+const BO_LINK = 0.3, BO_FADE = 0.2, BO_COUNT = BO_LINK + BO_FADE / 2; // (a bond counts, for the molecule and the hover box, once its line is half drawn: 0.4)
 function boNbrs(p) {
   if (!p.bom || !BO.any) return [];
   if (BO.adjAt !== BO.changes) { // (made again once a pass)
     BO.adjAt = BO.changes; const m = BO.adj = new Map();
-    for (let k = 0; k < BO.np; k++) { const q = boPairQ(k); if (q.n >= BO_LINK && q.a.bom && q.b.bom && !q.a.dead && !q.b.dead) { let l = m.get(q.a); if (!l) m.set(q.a, l = []); l.push(q.b); l = m.get(q.b); if (!l) m.set(q.b, l = []); l.push(q.a); } }
+    for (let k = 0; k < BO.np; k++) { const q = boPairQ(k); if (q.n >= BO_COUNT && q.a.bom && q.b.bom && !q.a.dead && !q.b.dead) { let l = m.get(q.a); if (!l) m.set(q.a, l = []); l.push(q.b); l = m.get(q.b); if (!l) m.set(q.b, l = []); l.push(q.a); } }
   }
   return BO.adj.get(p) || [];
 }
@@ -25267,12 +25269,13 @@ function boDrawBonds() {
     const q = boPairQ(k), n = q.n;
     if (!(n >= BO_LINK) || q.a.dead || q.b.dead || !q.a.bom || !q.b.bom) continue;
     const ar = n >= 1.25 && n < 1.75;
-    out.push({ a: q.a, b: q.b, order: n >= 2.6 ? 3 : n >= 1.75 ? 2 : 1, arom: ar, fo: ar ? n : 0, r0: q.r - (1 - Math.min(n, 1)), rb: 1 });
+    const t = clamp((n - BO_LINK) / BO_FADE, 0, 1); // (fading in from nothing at BO_LINK to whole at BO_LINK + BO_FADE: a bond forming or breaking grows or thins, it does not flick on and off, 1.40.1)
+    out.push({ a: q.a, b: q.b, order: n >= 2.6 ? 3 : n >= 1.75 ? 2 : 1, arom: ar, fo: ar ? n : 0, r0: q.r - (1 - Math.min(n, 1)), rb: 1, fade: t * t * (3 - 2 * t) });
   }
   return out;
 }
 /* The bond orders of the last pass, for drawing: [a, b, order] */
-function boBonds() { const out = []; for (let k = 0; k < BO.np; k++) { const q = boPairQ(k); if (q.n >= BO_LINK && !q.a.dead && !q.b.dead && q.a.bom && q.b.bom) out.push([q.a, q.b, q.n]); } return out; }
+function boBonds() { const out = []; for (let k = 0; k < BO.np; k++) { const q = boPairQ(k); if (q.n >= BO_COUNT && !q.a.dead && !q.b.dead && q.a.bom && q.b.bom) out.push([q.a, q.b, q.n]); } return out; }
 /* At the start of a step (and when the setting changes): who is a member now, by whole clusters; joiners let go of
    their stored bonds, leavers get stored bonds from their last orders; the energy before and after, at the same
    positions, the difference to the bath. Returns whether anything changed (the forces are then worked out again). */
@@ -36290,7 +36293,7 @@ function drawBonds(rt) {
     const ar = !!bd.arom, n = ar ? 2 : bd.order, mx = (x0 + x1) / 2, my = (y0 + y1) / 2; // (aromatic: a full line and a faint one, alike all round the ring)
     const ca = atomColor(a), cb = atomColor(b);
     const stretch = clamp((L / s - bd.r0) / (bd.rb || 1.5), 0, 1);
-    const aq = Math.round((0.95 - stretch * 0.6) * aMul * 64) & 63, cls = n > 1 ? 1 : 0;
+    const aq = Math.round((0.95 - stretch * 0.6) * aMul * (bd.fade === undefined ? 1 : bd.fade) * 64) & 63, cls = n > 1 ? 1 : 0; // (fade: a bond order's line fading to nothing near its threshold, 1.40.1)
     const pa = bondPath(ca, cls, aq), pb = ca === cb ? pa : bondPath(cb, cls, aq);
     const aq2 = ar ? Math.round(aq * 0.8 * clamp((bd.fo || 1.5) - 1, 0.1, 1)) & 63 : aq, pa2 = ar ? bondPath(ca, cls, aq2) : pa, pb2 = ar ? (ca === cb ? pa2 : bondPath(cb, cls, aq2)) : pb;
     for (let q = 0; q < n; q++) {
@@ -36360,7 +36363,7 @@ function glSlotsPrepare() {
 function drawBondPairs(rt) {
   const ctx = R.ctx;
   ctx.save();
-  for (const bd of BO.any ? W.bonds.concat(boDrawBonds()) : W.bonds) { // (bond orders' and quantum bonds' too: they hold no stored bonds, 1.40.1 bug fix)
+  for (const bd of BO.any ? W.bonds.concat(boDrawBonds().filter(b => b.fade >= 0.5)) : W.bonds) { // (bond orders' and quantum bonds' too: they hold no stored bonds; those counted, half faded in, 1.40.1 bug fix)
     const a = bd.a, b = bd.b;
     if (W.wall === 'wrap' && (Math.abs(b.x - a.x) > W.box.w / 2 || Math.abs(b.y - a.y) > W.box.h / 2)) continue;
     const x0 = w2sx(a.x), y0 = w2sy(a.y), x1 = w2sx(b.x), y1 = w2sy(b.y);
@@ -38508,7 +38511,7 @@ function glBondsBuild(bonds, gen) {
   let nv = 0; for (let k = 0; k < nb; k++) nv += (bonds[k].arom ? 2 : bonds[k].order) * 8;
   const F = new Float32Array(nv * 8); let o = 0;
   for (let k = 0; k < nb; k++) {
-    const bd = bonds[k], ia = bd.a.i, ib = bd.b.i, ar = !!bd.arom, n = ar ? 2 : bd.order, wm = n > 1 ? 0.7 : 1, r0 = bd.r0, rb = bd.rb || 1.5;
+    const bd = bonds[k], ia = bd.a.i, ib = bd.b.i, ar = !!bd.arom, n = ar ? 2 : bd.order, wm = (n > 1 ? 0.7 : 1) * (bd.fade === undefined ? 1 : bd.fade), r0 = bd.r0, rb = bd.rb || 1.5; // (fade: a bond order's line thinning to nothing near its threshold, 1.40.1)
     for (let q = 0; q < n; q++) {
       const lane = q - (n - 1) / 2, wq = ar && q === 1 ? 0.7 * clamp((bd.fo || 1.5) - 1, 0.1, 1) : wm; // (resonating: a full lane and a thinner one, as thick as its share of a second bond)
       for (let h = 0; h < 2; h++) for (let c = 0; c < 4; c++) { F[o] = ia; F[o + 1] = ib; F[o + 2] = h; F[o + 3] = c; F[o + 4] = lane; F[o + 5] = wq; F[o + 6] = r0; F[o + 7] = rb; o += 8; }
@@ -39372,7 +39375,7 @@ function render3d(rt) {
     ctx.lineCap = 'round';
     const exs = exoBalls3().sort((a, b) => b.z - a.z); let ek = 0; // (unstable particles as balls in depth among the atoms, far to near, 1.34.2)
     const exoTo = (z) => { for (; ek < exs.length && exs[ek].z > z; ek++) exoBall2d3(ctx, exs[ek]); };
-    let boB = null; if (BO.any) { boB = new Map(); for (const bd of boDrawBonds()) for (const a of [bd.a, bd.b]) { let l = boB.get(a); if (!l) boB.set(a, l = []); l.push(bd); } } // (quantum bonds' orders, 1.24)
+    let boB = null; if (BO.any) { boB = new Map(); for (const bd of boDrawBonds()) if (bd.fade >= 0.5 || det !== 'nuc') for (const a of [bd.a, bd.b]) { let l = boB.get(a); if (!l) boB.set(a, l = []); l.push(bd); } } // (quantum bonds' orders, 1.24)
     for (const p of vis) {
       const b = 4 * p.i, x = V[b], y = V[b + 1], z = V[b + 2], r = V[b + 3], col = ballCol(p), pb = boB && boB.get(p) ? p.bonds.concat(boB.get(p)) : p.bonds;
       if (ek < exs.length) exoTo(z);
@@ -39387,7 +39390,7 @@ function render3d(rt) {
         const mx = (x + qx) / 2, my = (y + qy) / 2, zm = 0.75 * z + 0.25 * qz, sc = F / zm;
         const L = Math.hypot(mx - x, my - y) || 1, nx = -(my - y) / L, ny = (mx - x) / L;
         const ar = !!bd.arom, n = ar ? 2 : bd.order, wm = n > 1 ? 0.7 : 1, hw = Math.min(W.ultra ? 3 : 1e9, Math.max(0.7, 0.065 * sc)), off = Math.min(W.ultra ? 8 : 1e9, Math.max(2, 0.11 * sc)); // (ultra-realistic: a bond is not a rod; zoomed in to nuclei, a thin line, as in the flat game)
-        const stretch = clamp((Math.sqrt(dx * dx + dy * dy + dz * dz) - bd.r0) / (bd.rb || 1.5), 0, 1), al = 0.95 - stretch * 0.6;
+        const stretch = clamp((Math.sqrt(dx * dx + dy * dy + dz * dz) - bd.r0) / (bd.rb || 1.5), 0, 1), al = (0.95 - stretch * 0.6) * (bd.fade === undefined ? 1 : bd.fade); // (fade, 1.40.1)
         const thin = hw * wm < 1.5, stops = cylStops3(atomColor(p), dx, dy, dz, nx, ny, fog3(zm), thin); // (thin: one colour, the middle's)
         for (let k = 0; k < n; k++) {
           const of = (k - (n - 1) / 2) * off, wq = ar && k === 1 ? 0.7 * clamp((bd.fo || 1.5) - 1, 0.1, 1) : wm, w = hw * wq;

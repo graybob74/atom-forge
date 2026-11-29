@@ -480,7 +480,7 @@ function drawBonds(rt) {
     const ar = !!bd.arom, n = ar ? 2 : bd.order, mx = (x0 + x1) / 2, my = (y0 + y1) / 2; // (aromatic: a full line and a faint one, alike all round the ring)
     const ca = atomColor(a), cb = atomColor(b);
     const stretch = clamp((L / s - bd.r0) / (bd.rb || 1.5), 0, 1);
-    const aq = Math.round((0.95 - stretch * 0.6) * aMul * 64) & 63, cls = n > 1 ? 1 : 0;
+    const aq = Math.round((0.95 - stretch * 0.6) * aMul * (bd.fade === undefined ? 1 : bd.fade) * 64) & 63, cls = n > 1 ? 1 : 0; // (fade: a bond order's line fading to nothing near its threshold, 1.40.1)
     const pa = bondPath(ca, cls, aq), pb = ca === cb ? pa : bondPath(cb, cls, aq);
     const aq2 = ar ? Math.round(aq * 0.8 * clamp((bd.fo || 1.5) - 1, 0.1, 1)) & 63 : aq, pa2 = ar ? bondPath(ca, cls, aq2) : pa, pb2 = ar ? (ca === cb ? pa2 : bondPath(cb, cls, aq2)) : pb;
     for (let q = 0; q < n; q++) {
@@ -550,7 +550,7 @@ function glSlotsPrepare() {
 function drawBondPairs(rt) {
   const ctx = R.ctx;
   ctx.save();
-  for (const bd of BO.any ? W.bonds.concat(boDrawBonds()) : W.bonds) { // (bond orders' and quantum bonds' too: they hold no stored bonds, 1.40.1 bug fix)
+  for (const bd of BO.any ? W.bonds.concat(boDrawBonds().filter(b => b.fade >= 0.5)) : W.bonds) { // (bond orders' and quantum bonds' too: they hold no stored bonds; those counted, half faded in, 1.40.1 bug fix)
     const a = bd.a, b = bd.b;
     if (W.wall === 'wrap' && (Math.abs(b.x - a.x) > W.box.w / 2 || Math.abs(b.y - a.y) > W.box.h / 2)) continue;
     const x0 = w2sx(a.x), y0 = w2sy(a.y), x1 = w2sx(b.x), y1 = w2sy(b.y);

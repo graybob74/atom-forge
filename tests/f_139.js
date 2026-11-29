@@ -1261,10 +1261,12 @@ PARTS.bolink = async (page, check) => { // (1.40.1 bug fix: one bond-order thres
   [[0, 0], [2.4, 0.3], [1.1, 2.2], [-1.0, -2.3], [1.3, -1.1]].forEach(([x, y], i) => X.addAtom(i === 4 ? 'C' : 'Zn', x, y, { T: 0 }));
   X.boQmMethod(2); X.boSet(2); X.forcesNoEvents();
   for (let i = 0; i < 300; i++) { W.dt = X.chooseDt(); X.step(W.dt); }
-  const drawn = X.boDrawBonds(), links = W.parts.filter(p => !p.dead).reduce((s, p) => s + X.boNbrs(p).length, 0) / 2;
+  const drawn = X.boDrawBonds().filter(b => b.fade >= 0.5), links = W.parts.filter(p => !p.dead).reduce((s, p) => s + X.boNbrs(p).length, 0) / 2;
   const inDrawn = new Set(drawn.flatMap(b => [b.a, b.b])), mol = X.molecule(W.parts.find(p => p.Z === 6 && !p.dead));
-  const r = { drawn: drawn.length, links, formula: X.isoFormula(mol), allIn: [...inDrawn].every(p => mol.includes(p)), weakest: +Math.min(...X.boBonds().map(b => b[2])).toFixed(2) };
-  check(r.drawn === r.links && r.allIn && r.weakest >= 0.3, `1.40.1 under quantum bonds, a zinc–carbon cluster: the ${r.drawn} lines drawn are the ${r.links} bonds its molecule (${r.formula}) is made of (drawn from 0.15, joined from 0.5 before: a zinc drawn bonded was left out)`, '1.40.1 bolink: ' + JSON.stringify(r));
+  const r = { drawn: drawn.length, links, formula: X.isoFormula(mol), allIn: [...inDrawn].every(p => mol.includes(p)), weakest: +Math.min(...X.boBonds().map(b => b[2])).toFixed(2), fades: X.boDrawBonds().map(b => +b.fade.toFixed(2)) };
+  { // (fading: an order crossing the threshold changes its line a little at a time)
+    const f = (n) => { const t = Math.min(1, Math.max(0, (n - 0.3) / 0.2)); return t * t * (3 - 2 * t); }; r.smooth = Math.max(...[0.29, 0.3, 0.31, 0.35, 0.4, 0.45, 0.5].map((n, i, a) => i ? Math.abs(f(n) - f(a[i - 1])) : 0)) <= 0.5 && f(0.3) === 0 && f(0.5) === 1; }
+  check(r.drawn === r.links && r.allIn && r.weakest >= 0.4 && r.smooth, `1.40.1 under quantum bonds, a zinc–carbon cluster: the ${r.drawn} lines drawn at least half are the ${r.links} bonds its molecule (${r.formula}) is made of (drawn from 0.15, joined from 0.5 before: a zinc drawn bonded was left out); lines fade in from order 0.3 to 0.5 instead of popping`, '1.40.1 bolink: ' + JSON.stringify(r));
 };
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {

@@ -841,13 +841,15 @@ const boPairQ = (k) => BO.qm ? XQ.pq[k] : ({ a: BF.mem[BF.pa[k]], b: BF.mem[BF.p
    but it says only 3 are and then there are other lines") One order makes a bond for everything shown: the lines drawn,
    the molecule an atom is in (its name, Inspect, the hover box) and the bonds counted. Lines were drawn from 0.15 and
    molecules joined from 0.5, so a Zn joined by orders 0.40 and 0.34 was drawn bonded and left out of the molecule's
-   formula. Now both 0.3, the order the members' clusters (bfClusters) and the soft wall already go by. */
-const BO_LINK = 0.3;
+   formula. Now a line starts at 0.3 (the order the members' clusters and the soft wall already go by) and fades in to
+   whole by 0.5, so a bond forming or breaking grows or thins instead of flicking on and off (the owner: "those lines
+   pop in and out of existence"); it counts for the molecule and the hover box once half drawn, at 0.4. */
+const BO_LINK = 0.3, BO_FADE = 0.2, BO_COUNT = BO_LINK + BO_FADE / 2; // (a bond counts, for the molecule and the hover box, once its line is half drawn: 0.4)
 function boNbrs(p) {
   if (!p.bom || !BO.any) return [];
   if (BO.adjAt !== BO.changes) { // (made again once a pass)
     BO.adjAt = BO.changes; const m = BO.adj = new Map();
-    for (let k = 0; k < BO.np; k++) { const q = boPairQ(k); if (q.n >= BO_LINK && q.a.bom && q.b.bom && !q.a.dead && !q.b.dead) { let l = m.get(q.a); if (!l) m.set(q.a, l = []); l.push(q.b); l = m.get(q.b); if (!l) m.set(q.b, l = []); l.push(q.a); } }
+    for (let k = 0; k < BO.np; k++) { const q = boPairQ(k); if (q.n >= BO_COUNT && q.a.bom && q.b.bom && !q.a.dead && !q.b.dead) { let l = m.get(q.a); if (!l) m.set(q.a, l = []); l.push(q.b); l = m.get(q.b); if (!l) m.set(q.b, l = []); l.push(q.a); } }
   }
   return BO.adj.get(p) || [];
 }
@@ -866,12 +868,13 @@ function boDrawBonds() {
     const q = boPairQ(k), n = q.n;
     if (!(n >= BO_LINK) || q.a.dead || q.b.dead || !q.a.bom || !q.b.bom) continue;
     const ar = n >= 1.25 && n < 1.75;
-    out.push({ a: q.a, b: q.b, order: n >= 2.6 ? 3 : n >= 1.75 ? 2 : 1, arom: ar, fo: ar ? n : 0, r0: q.r - (1 - Math.min(n, 1)), rb: 1 });
+    const t = clamp((n - BO_LINK) / BO_FADE, 0, 1); // (fading in from nothing at BO_LINK to whole at BO_LINK + BO_FADE: a bond forming or breaking grows or thins, it does not flick on and off, 1.40.1)
+    out.push({ a: q.a, b: q.b, order: n >= 2.6 ? 3 : n >= 1.75 ? 2 : 1, arom: ar, fo: ar ? n : 0, r0: q.r - (1 - Math.min(n, 1)), rb: 1, fade: t * t * (3 - 2 * t) });
   }
   return out;
 }
 /* The bond orders of the last pass, for drawing: [a, b, order] */
-function boBonds() { const out = []; for (let k = 0; k < BO.np; k++) { const q = boPairQ(k); if (q.n >= BO_LINK && !q.a.dead && !q.b.dead && q.a.bom && q.b.bom) out.push([q.a, q.b, q.n]); } return out; }
+function boBonds() { const out = []; for (let k = 0; k < BO.np; k++) { const q = boPairQ(k); if (q.n >= BO_COUNT && !q.a.dead && !q.b.dead && q.a.bom && q.b.bom) out.push([q.a, q.b, q.n]); } return out; }
 /* At the start of a step (and when the setting changes): who is a member now, by whole clusters; joiners let go of
    their stored bonds, leavers get stored bonds from their last orders; the energy before and after, at the same
    positions, the difference to the bath. Returns whether anything changed (the forces are then worked out again). */
