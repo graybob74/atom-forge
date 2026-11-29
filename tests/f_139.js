@@ -1216,6 +1216,23 @@ PARTS.gxset = async (page, check) => { // (item 122, stage 3: g-xTB in Settings:
     && /g-xTB/.test(r.pane) && r.note && r.pressed && r.left === 2 && r.calcs === 0 && r.again === 6 && r.back[0] === 1 && !r.back[1] && r.back[2] === 1,
     `item 122 g-xTB in Settings: Experimental → Quantum method has "g-xTB" (cost ${r.cost}, GFN1 staying the normal choice and Maximum realism the exact method); chosen, a water and an O₂ run on it (${(-r.E).toFixed(2)} eV below their atoms, the O₂'s two electrons unpaired, books with the bath within ${Math.abs(r.open).toExponential(0)} eV over 30 steps); the summary says "quantum bonds (g-xTB)", the note gives its measured strengths and weaknesses; back and forth between methods works`, 'item 122 g-xTB settings: ' + JSON.stringify(r));
 };
+PARTS.gxreal = async (page, check) => { // (item 122: with Maximum realism, a cluster past the exact method's limit is g-xTB's, not GFN2-xTB's)
+  const mk = (build, past) => { const X = load('all', { seed: 2 }), W = X.W; build(X); for (const p of W.parts) if (p.k !== X.NUC) X.kill(p); X.boQmMethod(5); X.boQmPast(past); X.boSet(2); X.forcesNoEvents(); W.gamma = 0; return X; };
+  const waters = (Y) => { Y.addMolecule('H2O', 0, 0, 0, 300); Y.addMolecule('H2O', 2.9, 0.2, 1, 300); }, o = {};
+  { const X = mk(waters, 6), W = X.W; o.w = { method: X.XQ.method, fci: X.XQ.fci, gx: X.XQ.gx, E: X.BO.E }; const E0 = X.totalEnergy().total, b0 = W.ledger.bath; for (let i = 0; i < 60; i++) { W.dt = X.chooseDt(); X.step(W.dt); } o.w.open = X.totalEnergy().total - E0 + W.ledger.bath - b0; o.w.miss = X.XQ.gxMiss || 0;
+    const T0 = X.totalEnergy().total, c0 = W.ledger.bath; X.boQmPast(2); X.forcesNoEvents(); o.sw = { gx: X.XQ.gx, E: X.BO.E, open: X.totalEnergy().total - T0 + W.ledger.bath - c0, calcs: X.GX.calcs.size }; }
+  { const X = mk((Y) => { Y.addMolecule('H2', 0, 0, 0, 300); Y.addMolecule('H2', 2.4, 0.4, 1, 300); }, 6); o.h = { fci: X.XQ.fci, gx: X.XQ.gx }; }
+  { const X = mk(waters, 2); o.g = { fci: X.XQ.fci, gx: X.XQ.gx, E: X.BO.E }; }
+  { const X = load('all', { seed: 2, gxtb: false }); X.boQmMethod(5); X.boQmPast(6); o.none = X.XQ.past || 2; }
+  let own = null; if (!page) { const { openPage } = require('./browser'); own = await openPage({ viewport: { width: 1280, height: 860 }, settle: 800 }); page = own.page; }
+  const r = await page.evaluate(async () => { const w = (ms) => new Promise(res => setTimeout(res, ms)); loadPreset('empty'); setRunning(false); await w(50); const q = { before: XQ.past || 2 };
+    realSet(true); for (let i = 0; i < 100 && XQ.past !== 6; i++) await w(50); q.on = { real: SET.real, xq: SET.xq, method: XQ.method, past: XQ.past, sum: expSummary() }; q.note = /are done by g-xTB instead/.test(document.body.textContent);
+    realSet(false); q.off = { real: SET.real, past: XQ.past || 2, method: XQ.method }; loadPreset('empty'); return q; });
+  if (own) { if (own.errors.length) check(false, '', 'item 122 g-xTB maximum realism page errors: ' + own.errors.join(' | ')); await own.browser.close(); }
+  check(o.w.method === 5 && !o.w.fci && o.w.gx && o.w.E < -18.5 && o.w.E > -21 && Math.abs(o.w.open) < 5e-4 && !o.w.miss && !o.sw.gx && o.sw.E < -26 && Math.abs(o.sw.open) < 1e-6 && o.sw.calcs === 0 && o.h.fci && !o.h.gx && !o.g.gx && o.g.E < -26 && o.none === 2
+    && r.before === 2 && r.on.real && r.on.xq === 5 && r.on.method === 5 && r.on.past === 6 && /g-xTB past 10 electrons/.test(r.on.sum) && r.note && !r.off.real && r.off.past === 2,
+    `item 122 Maximum realism: two waters (20 electrons, past the exact method's 10) are g-xTB's (${(-o.w.E).toFixed(2)} eV below their atoms; GFN2-xTB, as without Maximum realism, ${(-o.g.E).toFixed(2)}), the books within ${Math.abs(o.w.open).toExponential(0)} eV over 60 steps, and changing which takes them over is booked (${Math.abs(o.sw.open).toExponential(0)} eV open); two H₂ stay the exact method's; the switch turns it on and off in the page, the summary saying "g-xTB past 10 electrons"; without the module it stays GFN2-xTB`, 'item 122 g-xTB maximum realism: ' + JSON.stringify({ o, r }));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

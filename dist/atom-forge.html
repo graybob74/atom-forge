@@ -1836,7 +1836,7 @@ body.mo .cost { transition: background-color 0.2s ease, color 0.2s ease; }
       <div class="exptot" id="expTotal"></div>
       <label class="check swl"><span class="rpn">Maximum realism</span><input type="checkbox" id="setReal" class="sw" role="switch" aria-label="Maximum realism: every approximation at its most realistic"></label>
       <p class="note">Every setting below at its most realistic at once: quantum bonds by the exact method, electrons as full waves, quantum nuclei with 32 beads, every force and every realistic-particle switch, the ultra-realistic mode, the longest reach and the shortest step. Turned off, each goes back to what it was. <span id="realCost"></span></p>
-      <p class="note">The electrons of a few light atoms (hydrogen to neon, up to 10 electrons, such as H₂, H₄, LiH or one water) are then solved exactly: every arrangement of them in a minimal set of orbitals (full configuration interaction), not an approximation of it. More atoms, or heavier ones, are done by GFN2-xTB instead. An exact answer for every particle at once cannot be had by any computer: the possibilities grow as 2 to the power of the number of particles.</p>
+      <p class="note">The electrons of a few light atoms (hydrogen to neon, up to 10 electrons, such as H₂, H₄, LiH or one water) are then solved exactly: every arrangement of them in a minimal set of orbitals (full configuration interaction), not an approximation of it. More atoms, or heavier ones, are done by g-xTB instead (by GFN2-xTB in a browser without WebAssembly). An exact answer for every particle at once cannot be had by any computer: the possibilities grow as 2 to the power of the number of particles.</p>
       <p class="note" id="expReset"><b>These go back to normal each time the game starts</b>, except the Realistic particles that cost nothing (×1 in both the flat game and 3-D), which are kept like any other setting.</p>
       <p class="note no3d" id="set3dNote" hidden>In the 3-D lab every setting here works in depth, bond orders from the positions included, except detailed nuclear collisions and antiprotons’ exotic atoms (flat game only); quantum nuclei’s beads and the placed optics are not drawn in 3-D. The costs shown are measured in 3-D, some far higher than flat.</p>
       <p class="note sintro">More accurate physics, at a price in speed: ×2 means the same moment takes twice as long (measured in this game, liquid water unless said). The coloured tags show each choice’s cost, green for little to red for a lot.</p>
@@ -1882,7 +1882,7 @@ body.mo .cost { transition: background-color 0.2s ease, color 0.2s ease; }
       <p class="note" data-m="3d" hidden>In the 3-D lab the atoms move in all three directions, as GFN1-xTB has them (hexazine's flat ring puckers there); a hydronium and five waters take 5.7 ms a step (the flat game 7.7).</p>
       <div data-dep="segBo=2" class="srow"><span>Quantum method</span><div class="seg" id="segXq" role="group" aria-label="Quantum bonds: method"><button data-v="1" title="GFN1-xTB (2017) with D3 dispersion: closer to the measured barriers (H + H₂, HCN to HNC, a proton shared between two waters), and hexazine lies above three N₂">GFN1-xTB (normal)</button><button data-v="2" title="GFN2-xTB (2019): atomic dipoles and quadrupoles, D4 dispersion; closer atomization energies, but H₃ is bound and hexazine lies below three N₂">GFN2-xTB</button><button data-v="5" title="Exact within a basis: every arrangement of the electrons in the STO-3G orbitals (full configuration interaction), for H to Ne up to 10 electrons; bigger, GFN2-xTB">Exact (full CI)</button><button data-v="6" title="g-xTB 2.0.1 (2025), as the free program axtb computes it: the closest of these for breaking molecules into atoms (0.16 eV off, GFN2 1.76) and for reaction barriers (0.27, GFN2 0.81); water clusters about 11% too loosely bound">g-xTB</button></div></div>
       <p data-dep="segBo=2" class="note">Quantum method (since 1.26): GFN1-xTB, as since 1.22, or GFN2-xTB (Bannwarth, Ehlert and Grimme, 2019), its successor: the same kind of calculation with one orbital on hydrogen, the electrons' pull worked out to atomic dipoles and quadrupoles, and the D4 dispersion, whose strength follows each atom's charge. It matches the reference program (tblite) to 10⁻¹¹ eV and its forces to 10⁻¹⁰ eV/Å; in the game the forces are the energy's slopes to 10⁻⁶ eV/Å and an insulated hydronium with five waters keeps its energy to 10⁻⁴ eV over 200 steps, at about the same cost as GFN1. Measured against reference values (1.26): bond lengths alike (0.011 and 0.012 Å from the measured on 24 bonds); water's dimer alike (0.21 and 0.22 eV, measured 0.22); GFN2 closer for breaking molecules into atoms (both far too strong: 4.6 eV off on average, GFN1 6.6), but further off for barriers: H + H₂ (measured 0.42 eV) GFN1 0.15, while GFN2 binds H₃ by 0.40 eV; HCN to HNC (2.09 eV) GFN1 2.52, GFN2 3.18; a proton between two waters 2.7 Å apart (0.10 eV by g-xTB) GFN1 0.08, GFN2 0.04; and hexazine, which really falls apart into three N₂ releasing several eV: GFN1 holds it with a 0.54 eV barrier and releases 1.7 eV, GFN2 puts the ring 0.8 eV (flat) to 1.7 eV (puckered) below three N₂. So GFN1 stays the normal choice.</p>
-      <p data-dep="segBo=2" class="note">Exact (full CI, since 1.39.6): for hydrogen to neon, up to 10 electrons (H₂, H₄, LiH, one water), every arrangement of the electrons in the orbitals is taken into account (full configuration interaction), so for its orbitals the answer is the exact one, at every spin. The orbitals are the minimal STO-3G set (three Gaussians for each atomic orbital), and that is where it is off: measured, H₂ 0.735 Å and 5.55 eV to pull apart (really 0.741 Å, 4.75 eV), LiH 1.55 Å and 2.73 eV (1.60 Å, 2.52 eV), water 1.025 Å and 7.7 eV to take apart into atoms (0.958 Å, 10.1 eV). Its numbers agree with the textbook ones to a millionth of a hartree. The forces are worked out exactly from the same solution (each integral's slope in the atoms' positions), at 15 to 80 times the cost of GFN2-xTB. A cluster with more electrons, or a heavier atom, is done by GFN2-xTB.</p>
+      <p data-dep="segBo=2" class="note">Exact (full CI, since 1.39.6): for hydrogen to neon, up to 10 electrons (H₂, H₄, LiH, one water), every arrangement of the electrons in the orbitals is taken into account (full configuration interaction), so for its orbitals the answer is the exact one, at every spin. The orbitals are the minimal STO-3G set (three Gaussians for each atomic orbital), and that is where it is off: measured, H₂ 0.735 Å and 5.55 eV to pull apart (really 0.741 Å, 4.75 eV), LiH 1.55 Å and 2.73 eV (1.60 Å, 2.52 eV), water 1.025 Å and 7.7 eV to take apart into atoms (0.958 Å, 10.1 eV). Its numbers agree with the textbook ones to a millionth of a hartree. The forces are worked out exactly from the same solution (each integral's slope in the atoms' positions), at 15 to 80 times the cost of GFN2-xTB. A cluster with more electrons, or a heavier atom, is done by GFN2-xTB; with Maximum realism on, by g-xTB.</p>
       <p data-dep="segBo=2" class="note">g-xTB (since 1.39.6): g-xTB 2.0.1 (Froitzheim, Müller, Hansen and Grimme, 2025), a newer tight-binding method whose orbitals swell and shrink with each atom’s charge and which carries an exchange term of the kind hybrid density-functional theory has, fitted to such calculations for hydrogen to lawrencium. It runs as the free Rust program axtb computes it, compiled to WebAssembly and loaded when first chosen (it matches that program to 10⁻¹³ hartree). Measured against reference values, with GFN2-xTB beside it: bond lengths 0.014 Å off on ten bonds (GFN2 0.031); breaking molecules into atoms 0.16 eV off on 24 molecules (1.76); 17 reaction barriers 0.27 eV off (0.81); over 710 reactions of a standard test set, atomization 0.18 eV off (1.92), barriers 0.20 (0.75), reaction energies 0.10 (0.43). Where it is the weaker: clusters of water come out about 11% too loosely bound (0.38 eV off, GFN2 0.14); H + H₂ has a 0.21 eV barrier (measured 0.42); OH meets H₂, methane or ammonia with no barrier at all; HNC lies 0.30 eV above HCN (really 0.66). It keeps the electrons’ spins itself, cluster by cluster: paired, parted (a bond pulled apart ends as two radicals) or a number unpaired (O₂ two, 5.11 eV below its atoms where 5.12 is measured), changing when another lies lower, the difference going to the heat bath; so the Spins choice below is not asked. In the game its forces are the energy’s slopes to 10⁻⁵ eV/Å and two waters beside two ions keep their energy to 10⁻⁴ eV over 100 steps, at one to two times the cost of GFN1. A step it cannot settle is done by GFN2-xTB. It needs WebAssembly.</p>
       <div data-dep="segBo=2" class="srow"><span>Spins</span><div class="seg" id="segXqs" role="group" aria-label="Quantum bonds: spin polarization"><button data-v="0" title="Every orbital holds a pair, or half a pair each way: radicals and free atoms without their spin energy, as GFN1-xTB and GFN2-xTB were made">Paired</button><button data-v="1" title="Spin-polarized GFN-xTB: unpaired electrons line up, so free atoms and radicals get their spin energy and a bond pulled apart ends as two radicals">Polarized (normal)</button></div></div>
       <p data-dep="segBo=2" class="note">Spins (since 1.26): with Polarized, the electrons of each spin get orbitals of their own, as in the published spin-polarized GFN-xTB (Neugebauer, Bädorf, Ehlert, Hansen and Grimme, 2023), ported from the reference program (matched to 10⁻¹¹ eV and its forces to 10⁻⁶ eV/Å on 56 radicals, atoms and stretched bonds). Unpaired electrons line up, so a free atom or a radical gets the energy of its spin (nitrogen 3.1 eV, oxygen 1.5, hydrogen 1.0), oxygen's O₂ is the triplet it really is, and a bond pulled apart ends as two radicals instead of an unsettled half-and-half (H₂ given 8 eV: every step settles, against unsettled steps with eV jumps when paired). Each cluster finds its own spins (one Fermi level for both): the electrons are checked at every step for a lower spin arrangement, and when one appears the switch's energy goes to the heat bath. Measured against reference values (1.26): breaking 23 molecules into atoms 2.7 eV off on average with GFN1-xTB (paired 6.6), 1.6 with GFN2-xTB (paired 4.6); H + H₂ (measured 0.42 eV) GFN1 0.58 (paired 0.15), GFN2 0.03 (paired −0.40: H₃ bound); ozone losing an O (1.15 eV) GFN1 5.5 (7.6), GFN2 4.7 (6.9). Molecules without unpaired electrons (water, its dimer, the shared proton, HCN, hexazine) are unchanged. It costs ×1.2–1.6 where every electron is paired, ×1.6–2.3 among radicals.</p>
@@ -25451,8 +25451,22 @@ function boQmMethod(m) {
   if (m === XQ.method) return;
   const was = BO.on && BO.qm && W.parts.length;
   if (was) { BO.on = false; boSync(); }
-  if (XQ.method === 6) gxForget();
+  if (XQ.method === 6 || XQ.past === 6) gxForget();
   XQ.gref = null; XQ.gs = null; XQ.method = m; XQ.qsh = null; XQ.qsh1 = null; XQ.sig = ''; XQ.pq.length = 0; XQ.ids = null; XQ.pv = null;
+  if (was) { BO.on = true; boSync(); BO.any = true; }
+}
+
+/* What the exact method (5) hands a cluster past its limit to (1.40.1, the owner: "yes"): GFN2-xTB (2), or g-xTB (6),
+   which Maximum realism asks for. As the method itself: the members leave under the one and join under the other, and
+   g-xTB's module is waited for where it is not yet compiled (without WebAssembly it stays GFN2-xTB). */
+function boQmPast(v) {
+  v = v === 6 ? 6 : 2; XQ.pastWant = v;
+  if (v === 6 && !GX.on && !gxLoad()) { if (GX.loading) GX.loading.push((ok) => { if (ok && XQ.pastWant === 6) boQmPast(6); }); return; }
+  if (v === (XQ.past || 2)) return;
+  const was = BO.on && BO.qm && W.parts.length && XQ.method === 5;
+  if (was) { BO.on = false; boSync(); }
+  if (XQ.past === 6 && XQ.method !== 6) gxForget();
+  XQ.gref = null; XQ.gs = null; XQ.past = v; XQ.qsh = null; XQ.qsh1 = null; XQ.sig = ''; XQ.pq.length = 0; XQ.ids = null; XQ.pv = null;
   if (was) { BO.on = true; boSync(); BO.any = true; }
 }
 
@@ -25477,6 +25491,8 @@ const XQ = { method: 1, max: 40, maxAO: 160, maxCost: 160 * 160 * 160, maxIt: 40
 const xqB = () => XQ.method === 3 ? XTB.AF.base : XQ.method === 4 || XQ.method === 5 || XQ.method === 6 ? 2 : XQ.method; // (5: full CI where it fits, GFN2-xTB past it, 1.39.6; 6: g-xTB, GFN2-xTB for a step it does not settle, item 122)
 const xqSp = () => XQ.method === 3 ? XTB.AF.ws : XQ.method === 4 ? XTB.AF2.ws : XQ.spin; // (method 5's GFN2 past the limit: the spins chosen) // (4: GFN2 (Atom Forge fit), the second refit, 1.26: GFN2's form, always polarized, as fitted)
 const xqPar = () => XQ.method === 3 ? XTB.AF.par : XQ.method === 4 ? XTB.AF2.par : null;
+/* g-xTB's turn (item 122): the method chosen, or, with Maximum realism, what the exact method hands on past its limit */
+const xqGx = () => GX.on && (XQ.method === 6 || (XQ.method === 5 && XQ.past === 6));
 function qmAtomE(Z, fci) {
   if (fci === 2) { const k = 8000 + Z; let e = XQ.eAtom.get(k); if (e === undefined) { e = GX.atomE(Z); XQ.eAtom.set(k, e); } return e; } // (g-xTB's free atom, its lowest spin state, item 122)
   if (fci) { const k = 7000 + Z; let e = XQ.eAtom.get(k); if (e === undefined) { e = FCI.atomE(Z); XQ.eAtom.set(k, e); } return e; } // (full CI's free atom, in every spin: its lowest, 1.39.6)
@@ -25534,7 +25550,7 @@ function xqGuessById(mem, Z) {
   return any ? g : null;
 }
 /* a member's orbitals under the method chosen (GFN2 gives hydrogen one, GFN1 two): what a calculation's cost grows with */
-const xqNAO = (Z) => XQ.method === 6 && GX.on ? Math.max(GX.nAO(Z), XTB.nAO2(Z)) : xqB() === 2 ? XTB.nAO2(Z) : XTB.nAO(Z); // (g-xTB: its own basis, or GFN2's where that is the larger: a step it does not settle is GFN2's)
+const xqNAO = (Z) => xqGx() ? Math.max(GX.nAO(Z), XTB.nAO2(Z)) : xqB() === 2 ? XTB.nAO2(Z) : XTB.nAO(Z); // (g-xTB: its own basis, or GFN2's where that is the larger: a step it does not settle is GFN2's)
 /* the potential (eV per unit charge) at each member from the non-members: the kernel's pair coefficients (qeqC), as bfPhiOthers */
 function qmPhi(mem, phi) {
   const QP = S.qp, Q = S.q;
@@ -25611,7 +25627,7 @@ function qmPass(forces) {
   /* (item 122) g-xTB: the module's calculation. A step it does not settle (warm, then from its own start) is GFN2-xTB's,
      below, and the jump between the two methods' energies at the same place is booked by gxBook, both ways. */
   XQ.gx = false;
-  if (XQ.method === 6 && GX.on) { XQ.gz = Z; const Eg = gxPass(mem, Z, xyz, charge, anyV ? vext : null, forces, t0, sig); if (Eg !== null) return Eg; }
+  if (xqGx()) { XQ.gz = Z; const Eg = gxPass(mem, Z, xyz, charge, anyV ? vext : null, forces, t0, sig); if (Eg !== null) return Eg; }
   const qmE = xqB() === 2 ? XTB.gfn2Energy : XTB.gfn1Energy; // (GFN2-xTB, 1.26: its D4 dispersion is inside, self-consistent)
   const sp = !!xqSp(), same = XQ.sig === sig, newer = XQ.method !== 1 || sp; // (1.26: GFN2 and spin polarization start a changed cluster from its members' last state, and a cold one with more iterations)
   const g0 = same ? (newer && !forces ? XQ.qsh : xqGuess()) : newer ? xqGuessById(mem, Z) : null; // (1.26: a measurement starts from the last step's own state, which is where it measures between steps)
@@ -25666,7 +25682,7 @@ function qmPass(forces) {
     }
     if (sp) { const g = new Float64Array(3 * n), x = new Float64Array(3 * n); for (let m = 0; m < n; m++) for (let c = 0; c < 3; c++) { g[3 * m + c] = (gq[m][c] || 0) + (gd ? gd[m][c] || 0 : 0); x[3 * m + c] = xyz[m][c]; } if (r.converged) XQ.ref = { sig, E, g, x, step: W.step }; } // (where this step's cluster was, if it settled: a fallback within the next five steps books from it; an unsettled step's energy is no place to measure from)
     for (const q of XQ.pq) { if (q.n < 0.2) continue; const w = XQ_K * Math.min(q.n, 3) * (q.a.im + q.b.im); if (w > _stiff) _stiff = w; } // (a bond's stiffness, for the step: about 50 eV/Å² an order, O–H 49, C=O 75, C≡C 100)
-    if (XQ.method === 6 && GX.on) gxBook(0, sig, E, gq, xyz); // (a step g-xTB did not settle, item 122)
+    if (xqGx()) gxBook(0, sig, E, gq, xyz); // (a step g-xTB did not settle, item 122)
   }
   return E;
 }
@@ -49492,7 +49508,8 @@ SET_EXP.push('real'); EXP_NAME.real = 'maximum realism'; // (1.39.6)
 /* Maximum realism (Settings → Experimental, 1.39.6, item 121; the owner: "add a full realism mode that solves the wave function
    for every particle and does everything that was avoided due to performance"). One switch that sets every Experimental
    approximation to its most realistic choice at once: quantum bonds by the exact method (full CI for up to 10 electrons
-   of H to Ne, fci.js; GFN2-xTB above), electrons as full waves (flat; blobs in 3-D, where full waves are not built),
+   of H to Ne, fci.js; above, g-xTB: boQmPast, the owner's "yes" of 2026-11-28; GFN2-xTB before, and still where there
+   is no WebAssembly), electrons as full waves (flat; blobs in 3-D, where full waves are not built),
    32 beads with every bead's force, induced charges every step, the many-body metals, lone pairs, σ-holes, π-stacking,
    polarizability by direction, full-range partial charges, three-body dispersion, nucleons inside nuclei, atomic
    magnets with exchange, real neutrinos, gravity with the Earth's pull, charged particles in matter, detailed nuclear
@@ -49616,6 +49633,7 @@ function applySettings() {
   threadsSet(SET.threads === 'auto' ? threadsDefault() : +SET.threads - 1); // (workers besides the main thread)
   PI.rpc = SET.piRpc !== 0; piSet(SET.pi); // (Experimental: quantum nuclei; contracted bead forces, 1.21)
   boQmMethod(SET.xq); // (Experimental: the quantum bonds' method, 1.26; before boSet, so members join under it)
+  boQmPast(SET.real ? 6 : 2); // (Maximum realism: past the exact method's limit g-xTB, not GFN2-xTB, 1.40.1)
   boQmSpin(SET.xqs); // (and their spins, 1.26)
   boSet(SET.bo); // (Experimental: continuous bond orders, 1.13; 2: quantum bonds, 1.22)
   mbSet(SET.metal); // (Experimental: bond orders for metals, 1.25)
@@ -50145,7 +50163,7 @@ function expSummary() {
   if (SET.rc !== 6) on.push(`force reach ${SET.rc} Å`);
   if (SET.qeq) on.push(`induced charges ${SET.qeq === 1 ? 'every step' : 'every ' + SET.qeq + 'th step'}`);
   if (SET.pi) on.push(`quantum nuclei ${SET.pi} beads`);
-  if (SET.bo) on.push(SET.bo === 2 ? (SET.xq === 6 ? 'quantum bonds (g-xTB)' : SET.xq === 5 ? 'quantum bonds (exact: full CI, GFN2-xTB past 10 electrons)' : `quantum bonds (GFN${SET.xq === 2 ? 2 : 1}-xTB${SET.xqs ? ', polarized spins' : ', paired spins'})`) : 'continuous bond orders'); // (exact, 1.39.6) // (the method chosen, 1.26; its spins, 1.26)
+  if (SET.bo) on.push(SET.bo === 2 ? (SET.xq === 6 ? 'quantum bonds (g-xTB)' : SET.xq === 5 ? `quantum bonds (exact: full CI, ${XQ.past === 6 ? 'g-xTB' : 'GFN2-xTB'} past 10 electrons)` : `quantum bonds (GFN${SET.xq === 2 ? 2 : 1}-xTB${SET.xqs ? ', polarized spins' : ', paired spins'})`) : 'continuous bond orders'); // (exact, 1.39.6) // (the method chosen, 1.26; its spins, 1.26)
   if (SET.wave) on.push(SET.waveF === 'full' && !W.d3 ? 'electrons as full waves' : 'electrons as waves');
   if (SET.metal) on.push('many-body metals'); // (1.25)
   if (SET.lps) on.push('lone pairs'); if (SET.sigh) on.push('halogen σ-holes'); if (SET.pis) on.push('π-stacking'); // (1.26)

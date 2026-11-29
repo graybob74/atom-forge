@@ -6863,7 +6863,8 @@ SET_EXP.push('real'); EXP_NAME.real = 'maximum realism'; // (1.39.6)
 /* Maximum realism (Settings → Experimental, 1.39.6, item 121; the owner: "add a full realism mode that solves the wave function
    for every particle and does everything that was avoided due to performance"). One switch that sets every Experimental
    approximation to its most realistic choice at once: quantum bonds by the exact method (full CI for up to 10 electrons
-   of H to Ne, fci.js; GFN2-xTB above), electrons as full waves (flat; blobs in 3-D, where full waves are not built),
+   of H to Ne, fci.js; above, g-xTB: boQmPast, the owner's "yes" of 2026-11-28; GFN2-xTB before, and still where there
+   is no WebAssembly), electrons as full waves (flat; blobs in 3-D, where full waves are not built),
    32 beads with every bead's force, induced charges every step, the many-body metals, lone pairs, σ-holes, π-stacking,
    polarizability by direction, full-range partial charges, three-body dispersion, nucleons inside nuclei, atomic
    magnets with exchange, real neutrinos, gravity with the Earth's pull, charged particles in matter, detailed nuclear
@@ -6987,6 +6988,7 @@ function applySettings() {
   threadsSet(SET.threads === 'auto' ? threadsDefault() : +SET.threads - 1); // (workers besides the main thread)
   PI.rpc = SET.piRpc !== 0; piSet(SET.pi); // (Experimental: quantum nuclei; contracted bead forces, 1.21)
   boQmMethod(SET.xq); // (Experimental: the quantum bonds' method, 1.26; before boSet, so members join under it)
+  boQmPast(SET.real ? 6 : 2); // (Maximum realism: past the exact method's limit g-xTB, not GFN2-xTB, 1.40.1)
   boQmSpin(SET.xqs); // (and their spins, 1.26)
   boSet(SET.bo); // (Experimental: continuous bond orders, 1.13; 2: quantum bonds, 1.22)
   mbSet(SET.metal); // (Experimental: bond orders for metals, 1.25)
@@ -7516,7 +7518,7 @@ function expSummary() {
   if (SET.rc !== 6) on.push(`force reach ${SET.rc} Å`);
   if (SET.qeq) on.push(`induced charges ${SET.qeq === 1 ? 'every step' : 'every ' + SET.qeq + 'th step'}`);
   if (SET.pi) on.push(`quantum nuclei ${SET.pi} beads`);
-  if (SET.bo) on.push(SET.bo === 2 ? (SET.xq === 6 ? 'quantum bonds (g-xTB)' : SET.xq === 5 ? 'quantum bonds (exact: full CI, GFN2-xTB past 10 electrons)' : `quantum bonds (GFN${SET.xq === 2 ? 2 : 1}-xTB${SET.xqs ? ', polarized spins' : ', paired spins'})`) : 'continuous bond orders'); // (exact, 1.39.6) // (the method chosen, 1.26; its spins, 1.26)
+  if (SET.bo) on.push(SET.bo === 2 ? (SET.xq === 6 ? 'quantum bonds (g-xTB)' : SET.xq === 5 ? `quantum bonds (exact: full CI, ${XQ.past === 6 ? 'g-xTB' : 'GFN2-xTB'} past 10 electrons)` : `quantum bonds (GFN${SET.xq === 2 ? 2 : 1}-xTB${SET.xqs ? ', polarized spins' : ', paired spins'})`) : 'continuous bond orders'); // (exact, 1.39.6) // (the method chosen, 1.26; its spins, 1.26)
   if (SET.wave) on.push(SET.waveF === 'full' && !W.d3 ? 'electrons as full waves' : 'electrons as waves');
   if (SET.metal) on.push('many-body metals'); // (1.25)
   if (SET.lps) on.push('lone pairs'); if (SET.sigh) on.push('halogen σ-holes'); if (SET.pis) on.push('π-stacking'); // (1.26)

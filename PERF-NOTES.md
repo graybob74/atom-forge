@@ -2033,6 +2033,24 @@ list). Each fails on cc8a0fd (no exports, no wasmIn; grow: 0 module passes, 0.38
 added), mbdump.js, qeqdump.js. Suites run alone here: t_lint, t_wasm, t_threads (the threaded 3-D list the same as one
 thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left to the main session.
 
+## 1.40.1 (not yet released)
+
+- **Maximum realism: g-xTB past the exact method's limit** (the owner, 2026-11-28, asked whether g-xTB should take
+  over from GFN2-xTB there: "yes"). Maximum realism solves a cluster of up to 10 electrons (H to Ne) exactly and
+  handed anything bigger to GFN2-xTB; it now hands it to g-xTB (`boQmPast(6)`, set with the switch; `xqGx()` in
+  bo.js), which is 0.16 eV off for breaking molecules into atoms where GFN2 is 1.76. Two waters (20 electrons) under
+  Maximum realism's method: 20.07 eV below their atoms (10.03 each; measured 10.08 a water plus their hydrogen bond)
+  where GFN2-xTB gave 27.94; books within 9e-7 eV over 60 steps; two H₂ are still the exact method's. Changing which
+  takes over is booked as a change of method (members leave and join; 3e-13 eV open). The Exact choice on its own,
+  without Maximum realism, is unchanged (GFN2-xTB past the limit), and so is Maximum realism in a browser without
+  WebAssembly. The summary line says which ("exact: full CI, g-xTB past 10 electrons"); the two notes say it. Check:
+  `f_139` `gxreal`.
+  Tests run: all of `f_139`, `t_energy`, `t_regress`; `f_126q` as on main. `t_page` alone, five runs on the session's
+  2-core machine: four stopped at its known 15 s timeout choosing a collider beam in the ring setup (t_page.js:105;
+  main at 724481a, before this and the Settings entry, stopped there too on the same machine), one ran through with
+  only its known slow-motion-button miss; no run without one of the two. That timeout now hits most runs there and
+  wants a look of its own.
+
 ## 1.40.0 (released 2026-11-28; built as 1.39.6)
 
 - **Free protons, neutrons and electrons drawn half as big outside the particle view** (the owner, 2026-11-27: "free
@@ -2124,8 +2142,8 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   atoms), ×1–1.9; in 3-D 13.2 against 9.0 and 59 against 46, ×1.3–1.5 (GFN2 there: 10.4, 46, 9.4, 37). The module is
   compiled when the choice is first made (the method changes a moment later, the members leaving under the old one
   and joining under the new, booked as any change of method); where the browser has no WebAssembly the button is
-  disabled. `SET_OK.xq` takes 6, so a saved choice comes back. Maximum realism still takes the exact method with
-  GFN2-xTB past its limit: whether g-xTB should stand in there instead is the owner's to say. Quantum nuclei run with
+  disabled. `SET_OK.xq` takes 6, so a saved choice comes back. Maximum realism took the exact method with
+  GFN2-xTB past its limit (changed in 1.40.1). Quantum nuclei run with
   it (eight beads, two waters: no miss), each bead a calculation from the cluster's one calculator, the spin state not
   changed while beads are on. Check: `f_139` `gxset` (the page: the button, note, cost, summary; a water and an O₂ on
   it, 15.18 eV below their atoms, O₂'s two electrons unpaired, books 1e-7 eV over 30 steps; back and forth between
@@ -5478,8 +5496,8 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
      (flat and 3-D, the books, the fall-back step), its checks, the notices; see 1.39.6. **Left, in this order**:
      ~~(2) the game's spin handling~~ built (1.39.6, stage 2: a spin state per cluster, changed when a neighbour lies
      lower, not the spin-free Fermi level first proposed: g-xTB runs at 0 K, where that has no smooth form); ~~(3) the
-     Settings entry~~ built (1.39.6: the choice, its note, cost tag, summary; Maximum realism left on the exact
-     method, the owner to say otherwise); left: (4) the measured comparison in the page (speed against GFN2 at 6, 19, 37 atoms on
+     Settings entry~~ built (1.39.6: the choice, its note, cost tag, summary; Maximum realism then given g-xTB
+     past the exact method's limit on the owner's "yes"); left: (4) the measured comparison in the page (speed against GFN2 at 6, 19, 37 atoms on
      the owner's machine) and the release.
 123. **Slow charged particles in flight pulled by the charges around them** (the owner, 2026-11-28, a picture of an
    electron sitting beside a μ⁺: "electrons … don't attract"). Everything in W.exo flies straight between events

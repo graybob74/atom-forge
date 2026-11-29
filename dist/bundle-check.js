@@ -23327,8 +23327,22 @@ function boQmMethod(m) {
   if (m === XQ.method) return;
   const was = BO.on && BO.qm && W.parts.length;
   if (was) { BO.on = false; boSync(); }
-  if (XQ.method === 6) gxForget();
+  if (XQ.method === 6 || XQ.past === 6) gxForget();
   XQ.gref = null; XQ.gs = null; XQ.method = m; XQ.qsh = null; XQ.qsh1 = null; XQ.sig = ''; XQ.pq.length = 0; XQ.ids = null; XQ.pv = null;
+  if (was) { BO.on = true; boSync(); BO.any = true; }
+}
+
+/* What the exact method (5) hands a cluster past its limit to (1.40.1, the owner: "yes"): GFN2-xTB (2), or g-xTB (6),
+   which Maximum realism asks for. As the method itself: the members leave under the one and join under the other, and
+   g-xTB's module is waited for where it is not yet compiled (without WebAssembly it stays GFN2-xTB). */
+function boQmPast(v) {
+  v = v === 6 ? 6 : 2; XQ.pastWant = v;
+  if (v === 6 && !GX.on && !gxLoad()) { if (GX.loading) GX.loading.push((ok) => { if (ok && XQ.pastWant === 6) boQmPast(6); }); return; }
+  if (v === (XQ.past || 2)) return;
+  const was = BO.on && BO.qm && W.parts.length && XQ.method === 5;
+  if (was) { BO.on = false; boSync(); }
+  if (XQ.past === 6 && XQ.method !== 6) gxForget();
+  XQ.gref = null; XQ.gs = null; XQ.past = v; XQ.qsh = null; XQ.qsh1 = null; XQ.sig = ''; XQ.pq.length = 0; XQ.ids = null; XQ.pv = null;
   if (was) { BO.on = true; boSync(); BO.any = true; }
 }
 
@@ -23353,6 +23367,8 @@ const XQ = { method: 1, max: 40, maxAO: 160, maxCost: 160 * 160 * 160, maxIt: 40
 const xqB = () => XQ.method === 3 ? XTB.AF.base : XQ.method === 4 || XQ.method === 5 || XQ.method === 6 ? 2 : XQ.method; // (5: full CI where it fits, GFN2-xTB past it, 1.39.6; 6: g-xTB, GFN2-xTB for a step it does not settle, item 122)
 const xqSp = () => XQ.method === 3 ? XTB.AF.ws : XQ.method === 4 ? XTB.AF2.ws : XQ.spin; // (method 5's GFN2 past the limit: the spins chosen) // (4: GFN2 (Atom Forge fit), the second refit, 1.26: GFN2's form, always polarized, as fitted)
 const xqPar = () => XQ.method === 3 ? XTB.AF.par : XQ.method === 4 ? XTB.AF2.par : null;
+/* g-xTB's turn (item 122): the method chosen, or, with Maximum realism, what the exact method hands on past its limit */
+const xqGx = () => GX.on && (XQ.method === 6 || (XQ.method === 5 && XQ.past === 6));
 function qmAtomE(Z, fci) {
   if (fci === 2) { const k = 8000 + Z; let e = XQ.eAtom.get(k); if (e === undefined) { e = GX.atomE(Z); XQ.eAtom.set(k, e); } return e; } // (g-xTB's free atom, its lowest spin state, item 122)
   if (fci) { const k = 7000 + Z; let e = XQ.eAtom.get(k); if (e === undefined) { e = FCI.atomE(Z); XQ.eAtom.set(k, e); } return e; } // (full CI's free atom, in every spin: its lowest, 1.39.6)
@@ -23410,7 +23426,7 @@ function xqGuessById(mem, Z) {
   return any ? g : null;
 }
 /* a member's orbitals under the method chosen (GFN2 gives hydrogen one, GFN1 two): what a calculation's cost grows with */
-const xqNAO = (Z) => XQ.method === 6 && GX.on ? Math.max(GX.nAO(Z), XTB.nAO2(Z)) : xqB() === 2 ? XTB.nAO2(Z) : XTB.nAO(Z); // (g-xTB: its own basis, or GFN2's where that is the larger: a step it does not settle is GFN2's)
+const xqNAO = (Z) => xqGx() ? Math.max(GX.nAO(Z), XTB.nAO2(Z)) : xqB() === 2 ? XTB.nAO2(Z) : XTB.nAO(Z); // (g-xTB: its own basis, or GFN2's where that is the larger: a step it does not settle is GFN2's)
 /* the potential (eV per unit charge) at each member from the non-members: the kernel's pair coefficients (qeqC), as bfPhiOthers */
 function qmPhi(mem, phi) {
   const QP = S.qp, Q = S.q;
@@ -23487,7 +23503,7 @@ function qmPass(forces) {
   /* (item 122) g-xTB: the module's calculation. A step it does not settle (warm, then from its own start) is GFN2-xTB's,
      below, and the jump between the two methods' energies at the same place is booked by gxBook, both ways. */
   XQ.gx = false;
-  if (XQ.method === 6 && GX.on) { XQ.gz = Z; const Eg = gxPass(mem, Z, xyz, charge, anyV ? vext : null, forces, t0, sig); if (Eg !== null) return Eg; }
+  if (xqGx()) { XQ.gz = Z; const Eg = gxPass(mem, Z, xyz, charge, anyV ? vext : null, forces, t0, sig); if (Eg !== null) return Eg; }
   const qmE = xqB() === 2 ? XTB.gfn2Energy : XTB.gfn1Energy; // (GFN2-xTB, 1.26: its D4 dispersion is inside, self-consistent)
   const sp = !!xqSp(), same = XQ.sig === sig, newer = XQ.method !== 1 || sp; // (1.26: GFN2 and spin polarization start a changed cluster from its members' last state, and a cold one with more iterations)
   const g0 = same ? (newer && !forces ? XQ.qsh : xqGuess()) : newer ? xqGuessById(mem, Z) : null; // (1.26: a measurement starts from the last step's own state, which is where it measures between steps)
@@ -23542,7 +23558,7 @@ function qmPass(forces) {
     }
     if (sp) { const g = new Float64Array(3 * n), x = new Float64Array(3 * n); for (let m = 0; m < n; m++) for (let c = 0; c < 3; c++) { g[3 * m + c] = (gq[m][c] || 0) + (gd ? gd[m][c] || 0 : 0); x[3 * m + c] = xyz[m][c]; } if (r.converged) XQ.ref = { sig, E, g, x, step: W.step }; } // (where this step's cluster was, if it settled: a fallback within the next five steps books from it; an unsettled step's energy is no place to measure from)
     for (const q of XQ.pq) { if (q.n < 0.2) continue; const w = XQ_K * Math.min(q.n, 3) * (q.a.im + q.b.im); if (w > _stiff) _stiff = w; } // (a bond's stiffness, for the step: about 50 eV/Å² an order, O–H 49, C=O 75, C≡C 100)
-    if (XQ.method === 6 && GX.on) gxBook(0, sig, E, gq, xyz); // (a step g-xTB did not settle, item 122)
+    if (xqGx()) gxBook(0, sig, E, gq, xyz); // (a step g-xTB did not settle, item 122)
   }
   return E;
 }
@@ -47368,7 +47384,8 @@ SET_EXP.push('real'); EXP_NAME.real = 'maximum realism'; // (1.39.6)
 /* Maximum realism (Settings → Experimental, 1.39.6, item 121; the owner: "add a full realism mode that solves the wave function
    for every particle and does everything that was avoided due to performance"). One switch that sets every Experimental
    approximation to its most realistic choice at once: quantum bonds by the exact method (full CI for up to 10 electrons
-   of H to Ne, fci.js; GFN2-xTB above), electrons as full waves (flat; blobs in 3-D, where full waves are not built),
+   of H to Ne, fci.js; above, g-xTB: boQmPast, the owner's "yes" of 2026-11-28; GFN2-xTB before, and still where there
+   is no WebAssembly), electrons as full waves (flat; blobs in 3-D, where full waves are not built),
    32 beads with every bead's force, induced charges every step, the many-body metals, lone pairs, σ-holes, π-stacking,
    polarizability by direction, full-range partial charges, three-body dispersion, nucleons inside nuclei, atomic
    magnets with exchange, real neutrinos, gravity with the Earth's pull, charged particles in matter, detailed nuclear
@@ -47492,6 +47509,7 @@ function applySettings() {
   threadsSet(SET.threads === 'auto' ? threadsDefault() : +SET.threads - 1); // (workers besides the main thread)
   PI.rpc = SET.piRpc !== 0; piSet(SET.pi); // (Experimental: quantum nuclei; contracted bead forces, 1.21)
   boQmMethod(SET.xq); // (Experimental: the quantum bonds' method, 1.26; before boSet, so members join under it)
+  boQmPast(SET.real ? 6 : 2); // (Maximum realism: past the exact method's limit g-xTB, not GFN2-xTB, 1.40.1)
   boQmSpin(SET.xqs); // (and their spins, 1.26)
   boSet(SET.bo); // (Experimental: continuous bond orders, 1.13; 2: quantum bonds, 1.22)
   mbSet(SET.metal); // (Experimental: bond orders for metals, 1.25)
@@ -48021,7 +48039,7 @@ function expSummary() {
   if (SET.rc !== 6) on.push(`force reach ${SET.rc} Å`);
   if (SET.qeq) on.push(`induced charges ${SET.qeq === 1 ? 'every step' : 'every ' + SET.qeq + 'th step'}`);
   if (SET.pi) on.push(`quantum nuclei ${SET.pi} beads`);
-  if (SET.bo) on.push(SET.bo === 2 ? (SET.xq === 6 ? 'quantum bonds (g-xTB)' : SET.xq === 5 ? 'quantum bonds (exact: full CI, GFN2-xTB past 10 electrons)' : `quantum bonds (GFN${SET.xq === 2 ? 2 : 1}-xTB${SET.xqs ? ', polarized spins' : ', paired spins'})`) : 'continuous bond orders'); // (exact, 1.39.6) // (the method chosen, 1.26; its spins, 1.26)
+  if (SET.bo) on.push(SET.bo === 2 ? (SET.xq === 6 ? 'quantum bonds (g-xTB)' : SET.xq === 5 ? `quantum bonds (exact: full CI, ${XQ.past === 6 ? 'g-xTB' : 'GFN2-xTB'} past 10 electrons)` : `quantum bonds (GFN${SET.xq === 2 ? 2 : 1}-xTB${SET.xqs ? ', polarized spins' : ', paired spins'})`) : 'continuous bond orders'); // (exact, 1.39.6) // (the method chosen, 1.26; its spins, 1.26)
   if (SET.wave) on.push(SET.waveF === 'full' && !W.d3 ? 'electrons as full waves' : 'electrons as waves');
   if (SET.metal) on.push('many-body metals'); // (1.25)
   if (SET.lps) on.push('lone pairs'); if (SET.sigh) on.push('halogen σ-holes'); if (SET.pis) on.push('π-stacking'); // (1.26)
