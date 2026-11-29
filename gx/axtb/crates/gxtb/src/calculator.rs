@@ -198,6 +198,11 @@ pub struct Calculator {
     /// An outside potential at each atom (Eh per unit charge) for the single points to come
     /// ([`crate::scf::Setup::vext`]); `None`: none. // (Atom Forge: an outside potential per atom, see gx/README.md)
     pub vext: Option<Vec<f64>>,
+    /// Two spin channels also when no electron is unpaired (with [`Calculator::seed`], a
+    /// broken-symmetry solution can be found); set before the first single point. // (Atom Forge: spins the game chooses, see gx/README.md)
+    pub unrestricted: bool,
+    /// The magnetization per atom a fresh start begins from ([`crate::scf::Setup::seed_mag`]). // (Atom Forge: spins the game chooses, see gx/README.md)
+    pub seed: Option<Vec<f64>>,
     info: MethodInfo,
     fingerprint: Fingerprint,
 }
@@ -338,7 +343,7 @@ impl Calculator {
         let setup = threads.install(|| new_setup(version, &mol, &options.run(false)))?;
         let info = info(version, options.conventions);
         let fingerprint = Fingerprint::of(version.method(), &mol);
-        Ok(Self { mol, options, version, threads, setup: Some(setup), state: None, given: false, vext: None, info, fingerprint })
+        Ok(Self { mol, options, version, threads, setup: Some(setup), state: None, given: false, vext: None, unrestricted: false, seed: None, info, fingerprint })
     }
 
     /// The atomic orbitals of the SCF basis at the current geometry's setup (`None` between a
@@ -413,11 +418,12 @@ impl Calculator {
             }
         }
         let vext = self.vext.clone();
+        let spins = (self.unrestricted, self.seed.clone()); // (Atom Forge: spins the game chooses, see gx/README.md)
         // a state from a distant geometry can hurt; once more from the program's start
         let ladder = RetryLadder::warm_then_fresh(start.is_some());
         let res = ladder.climb(|rung| {
             let s = if rung.fresh { None } else { start.as_ref() };
-            let (r, back) = threads.install(|| run(version, mol, &opts, setup.take(), s, want, form, vext.clone()));
+            let (r, back) = threads.install(|| run(version, mol, &opts, setup.take(), s, want, form, vext.clone(), spins.clone()));
             setup = back;
             r
         });
@@ -705,6 +711,8 @@ impl Method for Calculator {
             state: None,
             given: false,
             vext: self.vext.clone(),
+            unrestricted: self.unrestricted,
+            seed: self.seed.clone(),
             info: self.info.clone(),
             fingerprint: self.fingerprint.clone(),
         }))
@@ -794,6 +802,7 @@ fn run(
     want: &Want,
     form: Option<QuadrupoleForm>,
     vext: Option<Vec<f64>>,
+    spins: (bool, Option<Vec<f64>>),
 ) -> (Result<(SinglePoint, Start)>, Option<Box<crate::scf::Setup>>) {
     let t0 = Instant::now();
     let mut setup = match setup {
@@ -805,6 +814,11 @@ fn run(
     };
     // (Atom Forge: an outside potential per atom, see gx/README.md)
     setup.vext = vext;
+    // (Atom Forge: spins the game chooses, see gx/README.md)
+    if spins.0 {
+        setup.nspin = 2;
+    }
+    setup.seed_mag = spins.1;
     let t_setup = t0.elapsed().as_secs_f64();
     let t1 = Instant::now();
     let label = if start.is_some() { "previous" } else { "eeq-bc" };

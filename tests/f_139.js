@@ -1134,6 +1134,46 @@ PARTS.antixa = async (page, check) => { // (1.39.6 item 124: μ⁺, π⁺, K⁺ 
   }
   check(ok, `1.39.6 antimatter's exotic atoms: a μ⁺ caught by antihydrogen (μ⁺p̄) and by anticarbon, a π⁺ by antioxygen and antihydrogen, a K⁺ by antihydrogen (→ Λ̄ or Σ̄): their antiparticles' cascades and absorptions mirrored, books and charge exact, nothing of matter made`, '1.39.6 antixa: ' + JSON.stringify(r));
 };
+PARTS.gxspin = async (page, check) => { // (item 122, stage 2: g-xTB's spins: bonds breaking into radicals, O₂ and atoms in their ground states, the books)
+  const go = (X, k, each) => { const W = X.W; for (let i = 0; i < k; i++) { W.dt = X.chooseDt(); X.step(W.dt); if (each) each(i); } };
+  const mk = (seed, build) => { const X = load('all', { seed }), W = X.W; build(X); for (const p of W.parts) if (p.k !== X.NUC) X.kill(p); X.boQmMethod(6); X.boSet(2); X.forcesNoEvents(); W.gamma = 0; return X; };
+  const nuc = (X) => X.W.parts.filter(p => !p.dead && p.k === X.NUC), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), books = (X, E0, b0) => X.totalEnergy().total - E0 + X.W.ledger.bath - b0;
+  { // the module: the parted state of H₂ (two spin channels, as many up as down), found from the paired one
+    const X = load(null, { seed: 1 }), GX = X.GX; X.gxLoad(); const Z = [1, 1], EH = GX.atomE(1), at = (R) => [[0, 0, 0], [R, 0, 0]], o = {};
+    const two = (R) => { const r = GX.energy(Z, at(R), 0, 0, { sig: 'a', pair: true }), b = GX.energy(Z, at(R), 0, 0, { sig: 'a', unrestricted: true, part: 0.5 }); return [r.E - 2 * EH, b.E - 2 * EH, Math.abs(b.mag[0]), b.mag[0] + b.mag[1]]; };
+    o.near = two(1.2); o.mid = two(1.5); o.far = two(2.2); o.wide = two(4.0); let t = GX.energy(Z, at(2.2), 0, 2, { sig: 'a' }); o.trip = t.E - 2 * EH;
+    GX.ACC = 1e-5; X.gxForget(); const R0 = 1.8, g0 = (GX.energy(Z, at(R0), 0, 0, { sig: 'b', pair: true }), GX.energy(Z, at(R0), 0, 0, { sig: 'b', unrestricted: true, part: 0.5, grad: true })), d = 3e-4;
+    const e = [-2, -1, 1, 2].map((k) => GX.energy(Z, at(R0 + k * d), 0, 0, { sig: 'b', unrestricted: true }).E); o.dg = Math.abs((e[0] - 8 * e[1] + 8 * e[2] - e[3]) / (12 * d) - g0.g[1][0]); o.m0 = Math.abs(g0.mag[0]);
+    check(Math.abs(o.near[0] - o.near[1]) < 1e-4 && o.near[2] < 1e-3 && o.mid[1] < o.mid[0] - 0.03 && o.mid[2] > 0.3 && o.far[1] < o.far[0] - 1 && o.far[2] > 0.9 && Math.abs(o.far[3]) < 1e-6 && Math.abs(o.wide[1]) < 0.02 && o.wide[0] > 3 && o.trip > 0.1 && o.far[1] < -0.1 && o.dg < 1e-5 && o.m0 > 0.5,
+      `item 122 g-xTB spins: H₂'s two electrons part beyond 1.4 Å (at 1.2 Å the two-channel calculation is the paired one; at 2.2 Å it lies ${(o.far[0] - o.far[1]).toFixed(2)} eV lower, one electron on each atom, m ±${o.far[2].toFixed(2)}); two atoms 4 Å apart are ${Math.abs(o.wide[1]).toFixed(3)} eV from free (paired: ${o.wide[0].toFixed(1)} eV up); the parted state's forces are its slopes (${o.dg.toExponential(0)} eV/Å)`, 'item 122 g-xTB spins module: ' + JSON.stringify(o)); }
+  { // H₂ given 6.4 eV flies apart into two atoms; and the same run twice
+    const run = () => { const X = mk(1, (Y) => Y.addMolecule('H2', 0, 0, 0, 0)), a = nuc(X), v = Math.sqrt(2 * 3.2 / a[0].m), dx = a[1].x - a[0].x, dy = a[1].y - a[0].y, d = Math.hypot(dx, dy);
+      a[0].vx = -v * dx / d; a[0].vy = -v * dy / d; a[1].vx = v * dx / d; a[1].vy = v * dy / d; X.forcesNoEvents(); const E0 = X.totalEnergy().total, b0 = X.W.ledger.bath; go(X, 160);
+      return { X, o: { R: dist(a[0], a[1]), E: X.BO.E, m: a.map(p => Math.abs(p.gxm || 0)), open: books(X, E0, b0), bath: X.W.ledger.bath - b0, miss: X.XQ.gxMiss || 0, ke: X.totalEnergy().ke }, bits: a.map(p => [p.x, p.y, p.vx, p.vy]).flat() }; };
+    const A = run(), B = run(), o = A.o, same = A.bits.every((v, i) => Object.is(v, B.bits[i]));
+    check(o.R > 8 && Math.abs(o.E) < 0.01 && o.m.every(m => m > 0.98) && Math.abs(o.open) < 0.02 && Math.abs(o.bath) < 0.05 && !o.miss && Math.abs(o.ke - (6.4 - 4.64)) < 0.1 && same,
+      `item 122 g-xTB spins: H₂ given 6.4 eV comes apart into two atoms (${o.R.toFixed(0)} Å apart, ${Math.abs(o.E).toFixed(3)} eV from free, one unpaired electron each, ${o.ke.toFixed(2)} eV of motion left); the books with the bath within ${Math.abs(o.open).toExponential(0)} eV, ${Math.abs(o.bath).toFixed(3)} eV through the bath; the same run twice to the last bit`, 'item 122 g-xTB spins apart: ' + JSON.stringify({ ...o, same })); }
+  { // two H atoms drifting together: no hump on the way in, a bond at the bottom
+    const X = mk(1, (Y) => { Y.addAtom('H', -1.5, 0, { T: 0 }); Y.addAtom('H', 1.5, 0, { T: 0 }); }), a = nuc(X); a[0].vx = 0.05; a[1].vx = -0.05; X.forcesNoEvents();
+    const st0 = X.XQ.gs.un, E0 = X.totalEnergy().total, b0 = X.W.ledger.bath, o = { parted: st0, top: -9, low: 9, Rmin: 9 };
+    go(X, 420, () => { const R = dist(a[0], a[1]); if (R > 0.74) { o.top = Math.max(o.top, X.BO.E); } o.low = Math.min(o.low, X.BO.E); o.Rmin = Math.min(o.Rmin, R); }); o.open = books(X, E0, b0); o.bath = X.W.ledger.bath - b0;
+    check(o.parted && o.top < 0.005 && o.low < -4.5 && o.Rmin < 0.74 && Math.abs(o.bath) < 0.1,
+      `item 122 g-xTB spins: two hydrogen atoms 3 Å apart start with one unpaired electron each and fall together with no hump on the way (never above ${Math.max(o.top, 0).toFixed(3)} eV) into the bond (${o.low.toFixed(2)} eV)`, 'item 122 g-xTB spins meet: ' + JSON.stringify(o)); }
+  { // O₂ and a lone O atom in their ground states; water with one hydrogen knocked out ends as OH and H
+    const A = mk(1, (Y) => Y.addMolecule('O2', 0, 0, 0, 300)); go(A, 6); const B = mk(1, (Y) => Y.addAtom('O', 0, 0, { T: 0 })); go(B, 3);
+    const o = { o2: A.BO.E, u: A.XQ.gs.u, atom: B.BO.E, ua: B.XQ.gs.u };
+    const X = mk(1, (Y) => Y.addMolecule('H2O', 0, 0, 0, 0)), a = nuc(X), O = a.find(p => p.Z === 8), H = a.find(p => p.Z === 1), dx = H.x - O.x, dy = H.y - O.y, d = Math.hypot(dx, dy), v = Math.sqrt(2 * 7 / H.m);
+    H.vx = v * dx / d; H.vy = v * dy / d; X.forcesNoEvents(); const E0 = X.totalEnergy().total, b0 = X.W.ledger.bath; o.water = X.BO.E; go(X, 250);
+    Object.assign(o, { R: dist(O, H), oh: X.BO.E, mH: Math.abs(H.gxm), parted: X.XQ.gs.un || X.XQ.gs.u === 2, open: books(X, E0, b0), bath: X.W.ledger.bath - b0 });
+    check(o.u === 2 && o.o2 < -4.9 && o.o2 > -5.4 && o.ua === 2 && Math.abs(o.atom) < 1e-6 && o.water < -9.8 && o.R > 6 && o.oh < -4.0 && o.oh > -4.9 && o.mH > 0.98 && o.parted && Math.abs(o.bath) < 0.05 && Math.abs(o.open) < 0.05,
+      `item 122 g-xTB spins: O₂ has two unpaired electrons and lies ${(-o.o2).toFixed(2)} eV below its atoms (5.12 measured, 5.21 without zero-point energy); a lone O atom is its own free atom (${Math.abs(o.atom).toExponential(0)} eV); water with a hydrogen knocked out at 7 eV ends as OH and H (${(-o.oh).toFixed(2)} eV below the atoms, the H with one unpaired electron), ${Math.abs(o.bath).toFixed(3)} eV through the bath, the books within ${Math.abs(o.open).toExponential(0)} eV`, 'item 122 g-xTB spins O2/water: ' + JSON.stringify(o)); }
+  { // a mixture with two O₂: four unpaired electrons, found in two steps; the books
+    const X = load('all', { seed: 6 }), W = X.W; ['H2', 'O2', 'H2', 'H2O', 'CH4', 'O2', 'H2', 'NH3'].forEach((m, i) => X.addMolecule(m, -6 + 4 * (i % 4) + 0.3 * X.rnd(), -2.5 + 5 * Math.floor(i / 4) + 0.3 * X.rnd(), 6.28 * X.rnd(), 0));
+    for (const p of W.parts) if (p.k !== X.NUC) X.kill(p); X.boQmMethod(6); X.boSet(2); for (const p of W.parts) if (p.k === X.NUC && !p.dead) { const s = Math.sqrt(8.617e-5 * 1500 / p.m); p.vx = s * X.gauss(); p.vy = s * X.gauss(); }
+    X.forcesNoEvents(); W.gamma = 0; go(X, 4); const o = { u: X.XQ.gs.u, mO: nuc(X).filter(p => p.Z === 8 && Math.abs(p.gxm || 0) > 0.9).length }, E0 = X.totalEnergy().total, b0 = W.ledger.bath; let worst = 0;
+    go(X, 120, () => { worst = Math.max(worst, Math.abs(books(X, E0, b0))); }); o.worst = worst; o.miss = X.XQ.gxMiss || 0; o.uEnd = X.XQ.gs.u; o.probes = X.GXS.probes;
+    check(o.u === 4 && o.mO === 4 && o.worst < 0.03 && !o.miss, `item 122 g-xTB spins: eight molecules with two O₂ among them settle at four unpaired electrons (one on each oxygen atom of the O₂) within four steps; 120 steps on, the books with the bath within ${o.worst.toExponential(0)} eV (${o.probes} times the neighbouring spin states were tried)`, 'item 122 g-xTB spins mixture: ' + JSON.stringify(o)); }
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;
