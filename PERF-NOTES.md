@@ -2051,8 +2051,6 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   only its known slow-motion-button miss; no run without one of the two. That timeout now hits most runs there and
   wants a look of its own.
 
-## 1.40.1 (not yet released)
-
 - **Bug fix: quantum bonds and bond orders did not show in the hover box, Inspect or the particle view** (the owner:
   "when something bonds with the new xtb, you can see the bonds but you can't see them in particle view or on the little
   bonds: 0/2"). An atom under Experimental bond orders (continuous or quantum: GFN1, GFN2, exact, g-xTB) lets go of its
