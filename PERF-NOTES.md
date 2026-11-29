@@ -2121,8 +2121,9 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
     marked in the source (`gx/README.md`): an outside potential per atom (the charges around the quantum atoms:
     `E_ext = Σ v_A q_A`, `v_A` added to every shell of atom A in the SCF and in the gradient), and the orbital count.
     `gx/src/lib.rs` is the wrapper (one calculator per cluster; a single point starts from the calculator's last
-    converged state; a measurement puts that state back). Built for `wasm32-wasip1`: `src/wasm/gxtb.wasm`, 2.18 MB,
-    +2.9 MB on the page (6.18 → 9.14 MB); `.github/workflows/gxtb.yml` builds and checks it on a working branch as
+    converged state; a measurement puts that state back). Built for `wasm32-wasip1`: `src/wasm/gxtb.wasm`, 2.20 MB
+    (the workflow's build, rustc 1.100.1; the same numbers as a local build with 1.97), +3.0 MB on the page
+    (6.18 → 9.17 MB); `.github/workflows/gxtb.yml` builds and checks it on a working branch as
     `wasm.yml` does the kernel. `src/gxtb.js` (`GX`) supplies its six WASI imports (a clock that stands still, so
     nothing in it differs from run to run) and compiles it only when the method is first chosen, off the main thread
     in a page.
