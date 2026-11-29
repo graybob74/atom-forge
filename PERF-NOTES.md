@@ -5532,6 +5532,52 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
    caught by an antinucleus (XA_SPS holds μ⁻, π⁻, K⁻; xaTarget skips antiatoms), so there is no antimuonic antihydrogen
    (μ⁺p̄) or antimuonic antiatom; the mirror of 1.27's exotic atoms, with the same rates (CPT). Built in 1.39.6.
 
+125. **Any negative particle that can orbit a nucleus does, pulled in by its charge** (the owner, 2026-11-28: "should any
+   positive particle be attracted to any negative particle and vice versa? i tried to spawn 8 muons around an oxygen
+   nucleus and they didn't fly to it and orbit it"; then: "change that for every particle. make atoms able to be orbited
+   by any negative particle they technically could be orbited by, if that's realistic"; written up in the main chat as
+   its item 123, pasted here 2026-11-29). Waits for "build it"; a physics-model change. Already built (1.40.0, items 123
+   and 124 above): a slow μ⁺ joins the atoms as a bare μ⁺ and feels every charge (muonium from a free electron); a μ⁺,
+   π⁺ or K⁺ is caught by an antiatom (one per antiatom), with antimatter's catalysed fusion and antihypernuclei.
+   What the game does now (measured in the Node harness, 400 steps): eight μ⁻ placed as the Particle tool places them
+   (0.03 eV) 2 Å from a bare O nucleus: 1 caught at once, 7 stay free, none moves toward the nucleus; 8 Å away: none
+   caught, none pulled. The same round a neutral O atom. With Realistic particles → exotic atoms on, the caught muon
+   takes one unit off the nucleus's charge (8 → 7); still one per atom. Why: unstable particles fly straight (hep.js
+   flyExo: only a magnetic field turns them), capture is a rule (muStop: below 2 keV within 4 Å; xaStep with the
+   switch: below 30 eV within 1.5 Å), and an atom that has a muon is skipped (`p.muB`). Σ⁻, Ξ⁻, Ω⁻ and p̄ are absorbed
+   at once without an orbit (hStop). What is realistic, told to the owner:
+   * Seen in experiments as atoms: μ⁻, π⁻, K⁻, p̄, Σ⁻, Ξ⁻ (their X-rays measured). Possible in principle, never seen: Ω⁻
+     (82 ps is long enough to be caught), negative antinuclei (an antideuteron).
+   * Not realistic: τ⁻ (0.29 ps: it decays before it can slow down and be caught), W⁻ and the resonances (ρ⁻, Δ⁻: gone
+     in about 10⁻²³ s).
+   * More than one in an atom: physics allows it (muons fill shells in pairs as electrons do, so oxygen could hold
+     eight: a neutral "muonic oxygen" 207 times smaller than the atom; pions and kaons have no such limit but the
+     nucleus swallows them within about 10⁻¹² s or less). No lab has made one: they arrive one at a time and live
+     microseconds or less. To be shown as possible in principle, never made.
+   * The mirror: an antinucleus orbited by μ⁺, π⁺, K⁺.
+   * The pull: a bare nucleus or an ion pulls from far away; a neutral atom hardly pulls until the particle is inside its
+     electron cloud. A particle falling onto a bare nucleus swings round and leaves again unless something takes its
+     energy: a photon (rare) or a third particle. In an atom the electrons take it (Auger), which is why capture in
+     matter is quick.
+   * The orbit itself cannot be stepped: 10⁻¹⁷ to 10⁻²⁰ s a turn against the game's femtosecond steps, and 0.0003 Å
+     across for a muon in oxygen. It stays a bound state with its cascade and X-ray lines (as 1.27's), drawn enlarged
+     in the close-up, not to scale.
+   Proposed:
+   1. Slow charged unstable particles (below the capture energies) feel the Coulomb force of ions, bare nuclei,
+      electrons and each other, as the game's ions do, in the flat game and in 3-D; fast ones as now. (The μ⁺ already
+      does, as a bare μ⁺ in the store, 1.40.0.) The hard part: their potential energy has to be in the books and leave
+      them exactly whenever one decays, is caught, leaves, or a neighbour changes charge.
+   2. Capture for every species in the "seen" and "in principle" lists, into the 1.27 exotic-atom form (cascade, lines,
+      then decay or absorption at each species' rate); hStop's at-once absorption becomes the end of a cascade.
+   3. Several in one atom: muons by shells (2, 8 …), up to the charge that leaves the atom at −1; each lowers the charge
+      the electrons and the outside see by one. The mirror for antinuclei.
+   4. At a bare nucleus: capture by a photon at its real (small) rate, or by a third particle taking the energy;
+      otherwise it swings past. To be measured before choosing: how often eight muons round O⁸⁺ end up bound.
+   5. Inspect, the particle view and the Inside close-up show each bound particle, its orbit and its mean life; saves
+      and undo keep them. To measure first: the energy books with the Coulomb force on slow unstable particles
+      (insulated runs), the step size a muon needs near a bare nucleus, the cost at the particle cap, and the muonic
+      lifetimes with more than one muon (each muon's capture rate with the nuclear charge the others leave).
+
 **Bug test (2026-11-08, the owner: "You are now a bug tester").** Every setup run 90 frames in the headless page with a
 save/load round trip and the Inspect cards; 24 rounds of random placing (12 particles of any kind) and firing (4 shots,
 1 eV–10 TeV) in 16 setups with random Realistic-particles switches; every event function wrapped for its energy books
