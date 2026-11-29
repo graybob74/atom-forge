@@ -1508,6 +1508,30 @@ function muAtomScatter3(o, x0, y0, z0) {
   if (o.hitId && !hits.some(h => h[1].id === o.hitId)) o.hitId = 0;
   return false;
 }
+/* The hypothetical hadrons (1.39.6; the owner: "strangelets (and likely other hypotheticals) don't collide either"): a
+   strangelet, the sexaquark and the R-hadron are made of quarks (and a gluino), so the strong force acts on them as on
+   any hadron. They flew through everything. Now each turns off a nucleus it passes as a hadron does (exoElastic:
+   diffraction off the nucleus as a whole, the nucleus's recoil paid exactly from the hadron's energy), at the reach
+   every neutral meets a nucleus with in normal play (R_NN, 0.35 Å), and in the ultra-realistic mode at the touching
+   of the two (1.2·A^⅓ fm each, the hadron's A its baryon number, at least 1), so about never; and they meet each other
+   as the neutral exotic atoms do (muAtomMeet). A strangelet's neutron capture (darkStep) is as it was. The rest are
+   left as they were: the weakly interacting ones (WIMP, neutralino, sterile neutrinos, axion, dark photon) pass through
+   matter in nature too, and the WIMP's rare nuclear recoils were already there; the leptoquarks, Z′ and black hole
+   decay at once; the magnetic monopole and millicharged particle are charges, not hadrons. */
+const HYPO_HAD = new Set(['slet', 'Sx', 'Rg']);
+function hypoHadHits(o, x0, y0, z0) {
+  if (o.dead || o.xb || (o.x === x0 && o.y === y0 && (!W.d3 || o.z === z0))) return false;
+  const A = Math.max(1, Math.abs(o.A || XP[o.sp].B || 1)), R = W.ultra ? 1.2e-5 * (Math.cbrt(A) + Math.cbrt(12)) : R_NN; // (ultra: against a carbon-sized nucleus)
+  const f = (t) => t.k === NUC && t.Z >= 1 && !t.rad && !t.dead;
+  const hits = W.d3 ? segTargets3(x0, y0, z0, o.x, o.y, o.z, Math.max(R, 0.4), f) : segTargets(x0, y0, o.x, o.y, Math.max(R, 0.4), f);
+  for (const [, tg, b] of hits) {
+    if (tg.dead || b >= R || o.hitId === tg.id) continue;
+    exoElastic(o, tg); W.count.hypoScat = (W.count.hypoScat || 0) + 1;
+    return true;
+  }
+  if (o.hitId && !hits.some(h => h[1].id === o.hitId)) o.hitId = 0;
+  return false;
+}
 /* Muonic atoms meeting each other (1.39.6; the owner: "they also don't collide with each other"). As one meets a
    nucleus (muAtomScatter): an elastic bounce, isotropic in the centre of mass, momentum and kinetic energy exactly kept
    (eV energies, non-relativistic), at the reach every neutral meets a nucleus with in normal play (R_NN, 0.35 Å); in the
@@ -1516,7 +1540,7 @@ function muAtomScatter3(o, x0, y0, z0) {
    neutral exotic atoms (antiprotonic helium, protonium, pionium, true muonium, positronium, muonium) meet each other and
    these the same way in normal play; in the ultra-realistic mode, with nothing measured for them, they do not. */
 function muAtomMark() { for (const o of W.exo) if (xAtomMeets(o)) { o._mx = o.x; o._my = o.y; o._mz = W.d3 ? o.z : 0; } }
-const xAtomMeets = (o) => { const d = XP[o.sp]; return !d.q && !!(d.atom || d.xat || d.ps || d.pn || d.muonium); }; // (the neutral exotic atoms: muonic hydrogen, antiprotonic helium, protonium, pionium, true muonium, positronium, muonium)
+const xAtomMeets = (o) => { const d = XP[o.sp]; return HYPO_HAD.has(o.sp) || (!d.q && !!(d.atom || d.xat || d.ps || d.pn || d.muonium)); }; // (and the hypothetical hadrons, 1.39.6) // (the neutral exotic atoms: muonic hydrogen, antiprotonic helium, protonium, pionium, true muonium, positronium, muonium)
 function muAtomMeet() {
   const L = []; for (const o of W.exo) if (!o.dead && !o.xb && xAtomMeets(o) && o._mx !== undefined && !(W.ultra && !MU_SCAT[o.sp])) L.push(o); // (ultra-realistic: those with a measured cross section only)
   if (L.length < 2) return 0;
@@ -2715,6 +2739,7 @@ function moveExos(dt, id0) {
     if (o.xb) { if (o.caught && !inDetector(W.collider || {}, o.x, o.y)) { o.fate = 'stopped in the detector'; exoLeaves(o, 'qObj'); } continue; } // (a beam's: in the ring's vacuum; thrown out of the beam, the detector stops it)
     if (o._sub) o._sub = false; // (hypoFly met everything on its way already)
     else if (d.dark && darkStep(o, d, x0, y0, 0, h)) continue; // (1.39, item 103)
+    if (HYPO_HAD.has(o.sp) && !o.dead) hypoHadHits(o, x0, y0, 0); // (1.39.6)
     const xa = RP.exo && XA_SPS.has(o.sp);
     if (xa) { if (xaStep(o)) continue; } // (the realistic-particle switch: caught at tens of eV into an orbit, 1.27)
     else {
@@ -2971,6 +2996,7 @@ function moveExos3(dt, id0) {
     // absorbed by a nucleus, a μ⁺ may take an electron (muonium); strongly interacting ones meet the nuclei on their path
     if (o._sub) o._sub = false; // (hypoFly met everything on its way already)
     else if (d.dark && darkStep(o, d, x0, y0, z0, h)) continue; // (1.39, item 103)
+    if (HYPO_HAD.has(o.sp) && !o.dead) hypoHadHits(o, x0, y0, z0); // (1.39.6)
     const xa = RP.exo && XA_SPS.has(o.sp);
     if (xa) { if (xaStep(o)) continue; } // (the realistic-particle switch, 1.27)
     else {

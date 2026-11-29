@@ -177,7 +177,7 @@ function pick3(px, py, extra = 6) {
   let hit = null, hz = Infinity, near = null, nd = Infinity;
   for (const p of W.parts) {
     if (p.dead || !proj3(p.x, p.y, p.z, o)) continue;
-    const sc = C3.F / o[2], r = p.k === NUC ? (p.Z === 0 ? freeR(FREE_N_R, sc) : p.ne === 0 && p.Z + p.N === 1 ? freeR(p.rd * FREE_P_K, sc) : Math.max(2.4, Math.max(rd3(p), 0.2) * sc)) : Math.max(1.2, FREE_E_R * 1.25 * sc); // (free nucleons and leptons half their old size, 1.39.6)
+    const sc = C3.F / o[2], r = p.k === NUC ? (p.Z === 0 ? freeR(FREE_N_R, sc) : p.ne === 0 && p.Z + p.N === 1 ? freeR(p.rd * FREE_P_K, sc) : Math.max(2.4, Math.max(rd3(p), 0.2) * sc)) : lepR(1.25 * sc); // (free nucleons and leptons half their old size, 1.39.6)
     const d = Math.hypot(o[0] - px, o[1] - py);
     if (d <= r) { if (o[2] < hz) { hz = o[2]; hit = p; } }
     else if (d - r < extra && d - r < nd) { nd = d - r; near = p; }
@@ -553,7 +553,7 @@ function render3d(rt) {
     V[b + 3] = -1;
     if (p.dead || !proj3(p.x, p.y, p.z, o)) continue;
     const sc = F / o[2];
-    const r = p.k !== NUC ? Math.max(1.2, FREE_E_R * sc) : p.Z === 0 ? freeR(FREE_N_R, sc) : p.ne === 0 ? (p.Z + p.N === 1 ? freeR(p.rd * FREE_P_K * as, sc) : Math.max(2.6, p.rd * as * sc)) : Math.max(2.4, rd3(p) * as * sc); // (1.39.6)
+    const r = p.k !== NUC ? lepR(sc) : p.Z === 0 ? freeR(FREE_N_R, sc) : p.ne === 0 ? (p.Z + p.N === 1 ? freeR(p.rd * FREE_P_K * as, sc) : Math.max(2.6, p.rd * as * sc)) : Math.max(2.4, rd3(p) * as * sc); // (1.39.6)
     const cut = pad + (det ? Math.min(r, 4 * (R.w + R.h)) : 0); // (a near atom drawn larger than the view, its centre off the screen, still covers it: the true sizes' wash)
     if (o[0] < -cut || o[1] < -cut || o[0] > R.w + cut || o[1] > R.h + cut) continue;
     V[b] = o[0]; V[b + 1] = o[1]; V[b + 2] = o[2]; V[b + 3] = r;
@@ -886,7 +886,7 @@ function exoBalls3() {
   for (const o of W.exo) {
     if (o.dead || o._pic3 || !proj3(o.x, o.y, o.z || 0, A)) continue;
     const x = A[0], y = A[1], z = A[2]; if (x < -30 || y < -30 || x > R.w + 30 || y > R.h + 30) continue;
-    const bar = plainHadron(o.sp), r = bar ? hadronR(o, C3.F / z) : exoR3(z), c = bar ? hadronCol(o.sp) : XP[o.sp].col; // (a baryon as a nucleon is, purple, 1.39.6)
+    const bar = plainHadron(o.sp), r = bar ? hadronR(o, C3.F / z) : isHeavyLep(o.sp) ? lepR(C3.F / z) * LEP_HEAVY : exoR3(z), c = bar ? hadronCol(o.sp) : XP[o.sp].col; // (a baryon as a nucleon is, purple, 1.39.6)
     out.push({ o, x, y, z, r, c, g: clamp(r * (bar ? 3.2 : 4.5), 7, 34), ga: bar ? 0.4 : o.q ? 0.8 : 0.45 });
   }
   return out;

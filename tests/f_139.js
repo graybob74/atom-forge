@@ -1002,6 +1002,24 @@ PARTS.exoatoms = async (page, check) => { // (1.39.6: exotic atoms: the Push/Pul
     out.page.px[0] > 0 && out.page.shellCalls > 0 && !out.page.rtClock && out.page.atClock;
   check(ok, `1.39.6 exotic atoms: μp and μd, o-Ps and muonium bounce off each other (kinetic energy kept to ${out.flat.dK} eV flat, ${out.d3.dK} in 3-D); the Attract tool pulls them in (μp ${out.flat.pull.mu} eV, o-Ps ${out.flat.pull.ps} eV); μp's middle a red proton, not green; a pionic atom's orbit in the shells view; the orbits on the simulation's clock`, '1.39.6 exoatoms: ' + JSON.stringify(out));
 };
+PARTS.hypohad = async (page, check) => { // (1.39.6: strangelets, sexaquarks, R-hadrons collide; free leptons' sizes)
+  const out = {};
+  for (const d3 of [false, true]) {
+    const r = {};
+    for (const pair of [['slet', 'slet'], ['Sx', 'Sx'], ['slet', 'C'], ['Sx', 'O']]) {
+      const X = load('all', { seed: 4 }), W = X.W; X.PRESETS[d3 ? 'd3empty' : 'empty'].build(); W.T = 0; W.gamma = 0; W.decayOn = false; W.wall = 'reflect';
+      const z = (o) => { if (d3) { o.z = 0; if ('uz' in o || o.ux !== undefined) o.uz = 0; } return o; };
+      const a = z(X.addExo(pair[0], -3, 0.02, 2e3, 1, 0)), b = X.XP[pair[1]] ? z(X.addExo(pair[1], 3, -0.02, 2e3, -1, 0)) : X.addAtom(pair[1], 3, 0, { T: 0 }); if (d3 && !X.XP[pair[1]]) b.z = 0;
+      X.forcesNoEvents(); const books = () => X.totalEnergy().total - W.ledger.nuc + W.ledger.bath; let E = books(), worst = 0, turned = false;
+      for (let i = 0; i < 2500 && !turned; i++) { const h0 = (W.count.hypoScat || 0) + (W.count.muScat || 0); X.step(0.0005); const e = books(); if ((W.count.hypoScat || 0) + (W.count.muScat || 0) > h0) { worst = Math.max(worst, Math.abs(e - E)); turned = true; } E = e; }
+      r[pair.join('+')] = { turned, dE: +worst.toExponential(1) };
+    }
+    out[d3 ? 'd3' : 'flat'] = r;
+  }
+  const X = load('all', { seed: 1 }); out.lep = { far: X.lepR(10), near: X.lepR(4000), mu: X.lepR(4000) * X.LEP_HEAVY };
+  const ok = ['flat', 'd3'].every(k => Object.values(out[k]).every(v => v.turned && v.dE < 1e-6)) && out.lep.near <= 3.2 && out.lep.mu > out.lep.near && out.lep.far >= 1.2;
+  check(ok, `1.39.6 strangelets and sexaquarks bounce off each other and turn off nuclei, the books exact at each hit (flat and 3-D); a free electron no bigger than ${out.lep.near} px zoomed in, a muon ${out.lep.mu.toFixed(2)} (an electron was 50 px beside a 2.3 px muon)`, '1.39.6 hypohad: ' + JSON.stringify(out));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

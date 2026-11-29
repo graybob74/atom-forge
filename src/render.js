@@ -845,7 +845,7 @@ function drawParticles(rt) {
   // laid down here; the 2D pass below then adds what goes on top of them and draws whatever is not a plain ball
   const glBalls = gl && (bohrMode === 'auto' || bohrMode === 'on');
   if (glBalls) {
-    const lite = R.lite, rl = Math.max(1.2, FREE_E_R * s), rlg = clamp(rl * 4.5, 7, 28), eCol = hexc(E_COL), pCol = hexc(POS_COL);
+    const lite = R.lite, rl = lepR(s), rlg = clamp(rl * 4.5, 7, 28), eCol = hexc(E_COL), pCol = hexc(POS_COL);
     const bohrAll = bohrMode === 'on';
     if (!bohrAll) glDrawSlots(S.hi); // atoms and neutrons: one draw call from the slot textures
     for (let j = 0; j < np; j++) { // free leptons, with their glows, by item (few)
@@ -1203,7 +1203,7 @@ function drawExos() {
     ctx.globalCompositeOperation = 'lighter';
     drawSprite(glowSprite(c, 10), x, y, o.q ? 0.95 : 0.55);
     ctx.globalCompositeOperation = 'source-over';
-    if (o.q) drawSprite(ballSprite(hx, 2.3), x, y);
+    if (o.q) drawSprite(ballSprite(hx, isHeavyLep(o.sp) ? lepR(R.s) * LEP_HEAVY : 2.3), x, y); // (a muon or tau as an electron is, a little bigger, 1.39.6)
     else { ctx.strokeStyle = rgba(c, 0.95); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2); ctx.stroke(); }
     ctx.fillStyle = rgba(c, 0.95);
     ctx.fillText(o.lab, x, y - 5);
@@ -1397,7 +1397,7 @@ function exoBag(ctx, o, x, y, c, b, qc, k0) {
 /* A free electron or positron: a glowing point (classical: it has a position and a path). */
 function drawLepton(ctx, p, x, y, bohrMode) {
   const col = p.k === ELEC ? E_COL : POS_COL;
-  const r = bohrMode === 'nuc' ? electronR() : Math.max(1.2, FREE_E_R * R.s); // (1.39.6: half what it was)
+  const r = bohrMode === 'nuc' ? electronR() : lepR(R.s); // (1.39.6: half what it was, and no bigger than LEP_MAX)
   if (!R.lite) {
     ctx.globalCompositeOperation = 'lighter';
     drawSprite(glowSprite(hexc(col), clamp(r * 4.5, 7, 28)), x, y, p.rad ? 1 : 0.55);
@@ -1530,7 +1530,10 @@ function electronR() { return clamp(0.035 * R.s, 1.0, 3.0); }
    half a hydrogen atom, so a spray of them crowded into one another. Now half that. And a baryon other than the
    nucleon (Λ, Σ, Ξ, Ω, Δ, charm and bottom baryons, pentaquarks, their antiparticles) is drawn as a nucleon is, a ball
    of that size in BARYON_COL with its symbol inside once it is big enough to read, its quarks only in the particle view. */
-const FREE_E_R = 0.06, FREE_N_R = 0.1, FREE_P_K = 0.5, BARYON_COL = [175, 125, 255];
+const FREE_E_R = 0.06, FREE_N_R = 0.1, FREE_P_K = 0.5, BARYON_COL = [175, 125, 255], LEP_MAX = 3.2, LEP_HEAVY = 1.2;
+/* A free charged lepton's radius in pixels (s: pixels an ångström): a point, so it grows with the zoom only up to LEP_MAX; a muon or tau the same, LEP_HEAVY times (1.39.6; the owner: "electrons are drawn larger then muons": an electron grew to 50 px zoomed in, a muon stayed 2.3) */
+function lepR(s) { return clamp(FREE_E_R * s, 1.2, LEP_MAX); }
+const isHeavyLep = (sp) => /^(mu|tau)[+-]$/.test(sp);
 function freeR(rd, s) { return Math.max(1.6, rd * s); }
 /* (1.39.6, the owner: "Apply the same change to mesons and protons") A meson (a quark and an antiquark, or a tetraquark)
    likewise: a ball the size of a nucleon, in its own colour, its symbol inside. */

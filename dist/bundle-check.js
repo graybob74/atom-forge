@@ -28881,6 +28881,30 @@ function muAtomScatter3(o, x0, y0, z0) {
   if (o.hitId && !hits.some(h => h[1].id === o.hitId)) o.hitId = 0;
   return false;
 }
+/* The hypothetical hadrons (1.39.6; the owner: "strangelets (and likely other hypotheticals) don't collide either"): a
+   strangelet, the sexaquark and the R-hadron are made of quarks (and a gluino), so the strong force acts on them as on
+   any hadron. They flew through everything. Now each turns off a nucleus it passes as a hadron does (exoElastic:
+   diffraction off the nucleus as a whole, the nucleus's recoil paid exactly from the hadron's energy), at the reach
+   every neutral meets a nucleus with in normal play (R_NN, 0.35 Å), and in the ultra-realistic mode at the touching
+   of the two (1.2·A^⅓ fm each, the hadron's A its baryon number, at least 1), so about never; and they meet each other
+   as the neutral exotic atoms do (muAtomMeet). A strangelet's neutron capture (darkStep) is as it was. The rest are
+   left as they were: the weakly interacting ones (WIMP, neutralino, sterile neutrinos, axion, dark photon) pass through
+   matter in nature too, and the WIMP's rare nuclear recoils were already there; the leptoquarks, Z′ and black hole
+   decay at once; the magnetic monopole and millicharged particle are charges, not hadrons. */
+const HYPO_HAD = new Set(['slet', 'Sx', 'Rg']);
+function hypoHadHits(o, x0, y0, z0) {
+  if (o.dead || o.xb || (o.x === x0 && o.y === y0 && (!W.d3 || o.z === z0))) return false;
+  const A = Math.max(1, Math.abs(o.A || XP[o.sp].B || 1)), R = W.ultra ? 1.2e-5 * (Math.cbrt(A) + Math.cbrt(12)) : R_NN; // (ultra: against a carbon-sized nucleus)
+  const f = (t) => t.k === NUC && t.Z >= 1 && !t.rad && !t.dead;
+  const hits = W.d3 ? segTargets3(x0, y0, z0, o.x, o.y, o.z, Math.max(R, 0.4), f) : segTargets(x0, y0, o.x, o.y, Math.max(R, 0.4), f);
+  for (const [, tg, b] of hits) {
+    if (tg.dead || b >= R || o.hitId === tg.id) continue;
+    exoElastic(o, tg); W.count.hypoScat = (W.count.hypoScat || 0) + 1;
+    return true;
+  }
+  if (o.hitId && !hits.some(h => h[1].id === o.hitId)) o.hitId = 0;
+  return false;
+}
 /* Muonic atoms meeting each other (1.39.6; the owner: "they also don't collide with each other"). As one meets a
    nucleus (muAtomScatter): an elastic bounce, isotropic in the centre of mass, momentum and kinetic energy exactly kept
    (eV energies, non-relativistic), at the reach every neutral meets a nucleus with in normal play (R_NN, 0.35 Å); in the
@@ -28889,7 +28913,7 @@ function muAtomScatter3(o, x0, y0, z0) {
    neutral exotic atoms (antiprotonic helium, protonium, pionium, true muonium, positronium, muonium) meet each other and
    these the same way in normal play; in the ultra-realistic mode, with nothing measured for them, they do not. */
 function muAtomMark() { for (const o of W.exo) if (xAtomMeets(o)) { o._mx = o.x; o._my = o.y; o._mz = W.d3 ? o.z : 0; } }
-const xAtomMeets = (o) => { const d = XP[o.sp]; return !d.q && !!(d.atom || d.xat || d.ps || d.pn || d.muonium); }; // (the neutral exotic atoms: muonic hydrogen, antiprotonic helium, protonium, pionium, true muonium, positronium, muonium)
+const xAtomMeets = (o) => { const d = XP[o.sp]; return HYPO_HAD.has(o.sp) || (!d.q && !!(d.atom || d.xat || d.ps || d.pn || d.muonium)); }; // (and the hypothetical hadrons, 1.39.6) // (the neutral exotic atoms: muonic hydrogen, antiprotonic helium, protonium, pionium, true muonium, positronium, muonium)
 function muAtomMeet() {
   const L = []; for (const o of W.exo) if (!o.dead && !o.xb && xAtomMeets(o) && o._mx !== undefined && !(W.ultra && !MU_SCAT[o.sp])) L.push(o); // (ultra-realistic: those with a measured cross section only)
   if (L.length < 2) return 0;
@@ -30088,6 +30112,7 @@ function moveExos(dt, id0) {
     if (o.xb) { if (o.caught && !inDetector(W.collider || {}, o.x, o.y)) { o.fate = 'stopped in the detector'; exoLeaves(o, 'qObj'); } continue; } // (a beam's: in the ring's vacuum; thrown out of the beam, the detector stops it)
     if (o._sub) o._sub = false; // (hypoFly met everything on its way already)
     else if (d.dark && darkStep(o, d, x0, y0, 0, h)) continue; // (1.39, item 103)
+    if (HYPO_HAD.has(o.sp) && !o.dead) hypoHadHits(o, x0, y0, 0); // (1.39.6)
     const xa = RP.exo && XA_SPS.has(o.sp);
     if (xa) { if (xaStep(o)) continue; } // (the realistic-particle switch: caught at tens of eV into an orbit, 1.27)
     else {
@@ -30344,6 +30369,7 @@ function moveExos3(dt, id0) {
     // absorbed by a nucleus, a μ⁺ may take an electron (muonium); strongly interacting ones meet the nuclei on their path
     if (o._sub) o._sub = false; // (hypoFly met everything on its way already)
     else if (d.dark && darkStep(o, d, x0, y0, z0, h)) continue; // (1.39, item 103)
+    if (HYPO_HAD.has(o.sp) && !o.dead) hypoHadHits(o, x0, y0, z0); // (1.39.6)
     const xa = RP.exo && XA_SPS.has(o.sp);
     if (xa) { if (xaStep(o)) continue; } // (the realistic-particle switch, 1.27)
     else {
@@ -34170,7 +34196,7 @@ function drawParticles(rt) {
   // laid down here; the 2D pass below then adds what goes on top of them and draws whatever is not a plain ball
   const glBalls = gl && (bohrMode === 'auto' || bohrMode === 'on');
   if (glBalls) {
-    const lite = R.lite, rl = Math.max(1.2, FREE_E_R * s), rlg = clamp(rl * 4.5, 7, 28), eCol = hexc(E_COL), pCol = hexc(POS_COL);
+    const lite = R.lite, rl = lepR(s), rlg = clamp(rl * 4.5, 7, 28), eCol = hexc(E_COL), pCol = hexc(POS_COL);
     const bohrAll = bohrMode === 'on';
     if (!bohrAll) glDrawSlots(S.hi); // atoms and neutrons: one draw call from the slot textures
     for (let j = 0; j < np; j++) { // free leptons, with their glows, by item (few)
@@ -34528,7 +34554,7 @@ function drawExos() {
     ctx.globalCompositeOperation = 'lighter';
     drawSprite(glowSprite(c, 10), x, y, o.q ? 0.95 : 0.55);
     ctx.globalCompositeOperation = 'source-over';
-    if (o.q) drawSprite(ballSprite(hx, 2.3), x, y);
+    if (o.q) drawSprite(ballSprite(hx, isHeavyLep(o.sp) ? lepR(R.s) * LEP_HEAVY : 2.3), x, y); // (a muon or tau as an electron is, a little bigger, 1.39.6)
     else { ctx.strokeStyle = rgba(c, 0.95); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2); ctx.stroke(); }
     ctx.fillStyle = rgba(c, 0.95);
     ctx.fillText(o.lab, x, y - 5);
@@ -34722,7 +34748,7 @@ function exoBag(ctx, o, x, y, c, b, qc, k0) {
 /* A free electron or positron: a glowing point (classical: it has a position and a path). */
 function drawLepton(ctx, p, x, y, bohrMode) {
   const col = p.k === ELEC ? E_COL : POS_COL;
-  const r = bohrMode === 'nuc' ? electronR() : Math.max(1.2, FREE_E_R * R.s); // (1.39.6: half what it was)
+  const r = bohrMode === 'nuc' ? electronR() : lepR(R.s); // (1.39.6: half what it was, and no bigger than LEP_MAX)
   if (!R.lite) {
     ctx.globalCompositeOperation = 'lighter';
     drawSprite(glowSprite(hexc(col), clamp(r * 4.5, 7, 28)), x, y, p.rad ? 1 : 0.55);
@@ -34855,7 +34881,10 @@ function electronR() { return clamp(0.035 * R.s, 1.0, 3.0); }
    half a hydrogen atom, so a spray of them crowded into one another. Now half that. And a baryon other than the
    nucleon (Λ, Σ, Ξ, Ω, Δ, charm and bottom baryons, pentaquarks, their antiparticles) is drawn as a nucleon is, a ball
    of that size in BARYON_COL with its symbol inside once it is big enough to read, its quarks only in the particle view. */
-const FREE_E_R = 0.06, FREE_N_R = 0.1, FREE_P_K = 0.5, BARYON_COL = [175, 125, 255];
+const FREE_E_R = 0.06, FREE_N_R = 0.1, FREE_P_K = 0.5, BARYON_COL = [175, 125, 255], LEP_MAX = 3.2, LEP_HEAVY = 1.2;
+/* A free charged lepton's radius in pixels (s: pixels an ångström): a point, so it grows with the zoom only up to LEP_MAX; a muon or tau the same, LEP_HEAVY times (1.39.6; the owner: "electrons are drawn larger then muons": an electron grew to 50 px zoomed in, a muon stayed 2.3) */
+function lepR(s) { return clamp(FREE_E_R * s, 1.2, LEP_MAX); }
+const isHeavyLep = (sp) => /^(mu|tau)[+-]$/.test(sp);
 function freeR(rd, s) { return Math.max(1.6, rd * s); }
 /* (1.39.6, the owner: "Apply the same change to mesons and protons") A meson (a quark and an antiquark, or a tetraquark)
    likewise: a ball the size of a nucleon, in its own colour, its symbol inside. */
@@ -36466,7 +36495,7 @@ function pick3(px, py, extra = 6) {
   let hit = null, hz = Infinity, near = null, nd = Infinity;
   for (const p of W.parts) {
     if (p.dead || !proj3(p.x, p.y, p.z, o)) continue;
-    const sc = C3.F / o[2], r = p.k === NUC ? (p.Z === 0 ? freeR(FREE_N_R, sc) : p.ne === 0 && p.Z + p.N === 1 ? freeR(p.rd * FREE_P_K, sc) : Math.max(2.4, Math.max(rd3(p), 0.2) * sc)) : Math.max(1.2, FREE_E_R * 1.25 * sc); // (free nucleons and leptons half their old size, 1.39.6)
+    const sc = C3.F / o[2], r = p.k === NUC ? (p.Z === 0 ? freeR(FREE_N_R, sc) : p.ne === 0 && p.Z + p.N === 1 ? freeR(p.rd * FREE_P_K, sc) : Math.max(2.4, Math.max(rd3(p), 0.2) * sc)) : lepR(1.25 * sc); // (free nucleons and leptons half their old size, 1.39.6)
     const d = Math.hypot(o[0] - px, o[1] - py);
     if (d <= r) { if (o[2] < hz) { hz = o[2]; hit = p; } }
     else if (d - r < extra && d - r < nd) { nd = d - r; near = p; }
@@ -36842,7 +36871,7 @@ function render3d(rt) {
     V[b + 3] = -1;
     if (p.dead || !proj3(p.x, p.y, p.z, o)) continue;
     const sc = F / o[2];
-    const r = p.k !== NUC ? Math.max(1.2, FREE_E_R * sc) : p.Z === 0 ? freeR(FREE_N_R, sc) : p.ne === 0 ? (p.Z + p.N === 1 ? freeR(p.rd * FREE_P_K * as, sc) : Math.max(2.6, p.rd * as * sc)) : Math.max(2.4, rd3(p) * as * sc); // (1.39.6)
+    const r = p.k !== NUC ? lepR(sc) : p.Z === 0 ? freeR(FREE_N_R, sc) : p.ne === 0 ? (p.Z + p.N === 1 ? freeR(p.rd * FREE_P_K * as, sc) : Math.max(2.6, p.rd * as * sc)) : Math.max(2.4, rd3(p) * as * sc); // (1.39.6)
     const cut = pad + (det ? Math.min(r, 4 * (R.w + R.h)) : 0); // (a near atom drawn larger than the view, its centre off the screen, still covers it: the true sizes' wash)
     if (o[0] < -cut || o[1] < -cut || o[0] > R.w + cut || o[1] > R.h + cut) continue;
     V[b] = o[0]; V[b + 1] = o[1]; V[b + 2] = o[2]; V[b + 3] = r;
@@ -37175,7 +37204,7 @@ function exoBalls3() {
   for (const o of W.exo) {
     if (o.dead || o._pic3 || !proj3(o.x, o.y, o.z || 0, A)) continue;
     const x = A[0], y = A[1], z = A[2]; if (x < -30 || y < -30 || x > R.w + 30 || y > R.h + 30) continue;
-    const bar = plainHadron(o.sp), r = bar ? hadronR(o, C3.F / z) : exoR3(z), c = bar ? hadronCol(o.sp) : XP[o.sp].col; // (a baryon as a nucleon is, purple, 1.39.6)
+    const bar = plainHadron(o.sp), r = bar ? hadronR(o, C3.F / z) : isHeavyLep(o.sp) ? lepR(C3.F / z) * LEP_HEAVY : exoR3(z), c = bar ? hadronCol(o.sp) : XP[o.sp].col; // (a baryon as a nucleon is, purple, 1.39.6)
     out.push({ o, x, y, z, r, c, g: clamp(r * (bar ? 3.2 : 4.5), 7, 34), ga: bar ? 0.4 : o.q ? 0.8 : 0.45 });
   }
   return out;

@@ -2146,6 +2146,18 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
     now, flat and 3-D, each in its own colour (all were drawn as the muon before).
   Not there: antimatter's exotic atoms (μ⁺, π⁺, K⁺ or p caught by an antinucleus); slow charged particles in flight
   pulled by the charges around them. Check: f_139 `exoatoms`.
+- **Hypothetical hadrons collide** (the owner: "strangelets (and likely other hypotheticals) don't collide either").
+  A strangelet, the sexaquark and the R-hadron are made of quarks and flew through everything. They now turn off nuclei
+  they pass as a hadron does (`hypoHadHits` → `exoElastic`, the recoil paid exactly from the hadron's energy) at the
+  normal-play reach (0.35 Å; ultra-realistic: the two touching, 1.2·A^⅓ fm each, so about never), and meet each other
+  and the neutral exotic atoms as those do. The others are left: the weakly interacting ones pass through matter in
+  nature too (the WIMP's rare recoils were there), the leptoquarks, Z′ and black hole decay at once, the monopole and
+  millicharged particle are charges. Measured: slet + slet, Sx + Sx, slet + C, Sx + O all turn, books exact at the hit
+  (flat and 3-D). Check: f_139 `hypohad`.
+- **Free electrons no longer balloon when zoomed in** (the owner, with a picture: "electrons are drawn larger then
+  muons"). A free electron grew with the zoom without limit (0.06 Å: 50 px at the closest zoom) while a muon stayed
+  2.3 px. Both are points: a free charged lepton is now `lepR` (grows with the zoom up to 3.2 px), a muon or tau the
+  same ×1.2, flat and 3-D. Check: f_139 `hypohad`.
 - **Bug fix: π-stacking in 3-D hung on H₂.** `ringType` asked a hydrogen's partner whether it was a ring carbon, and an
   H₂'s partner is the other hydrogen, which asked back: the stack overflowed (found turning Maximum realism on in 3-D
   with two H₂). It asks only a carbon now. Check: f_139 `ringh2`.
@@ -5196,6 +5208,22 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
    the power of the number of electrons: one electron 128², two 128⁴ ≈ 2.7·10⁸, three beyond memory). Proposed as part of
    121: that exact mode for setups up to about 10 electrons, the rest of the switch's approximations above that.
    Built in 1.39.6 ("Build it", 2026-11-28): the exact solver (fci.js) and the switch.
+122. **A fast and accurate quantum method** (the owner, 2026-11-28: "create your own solver method that is fast and
+   effective for this game", then "shouldnt it be wasm rust"). Handed to a separate session with a prompt: compare a
+   learned correction to GFN2-xTB, the exact method with a bigger basis and selected CI, and a re-tuned GFN2-xTB on a
+   benchmark, then report and wait for "build it"; the build's heavy loops in the Rust kernel.
+123. **Slow charged particles in flight pulled by the charges around them** (the owner, 2026-11-28, a picture of an
+   electron sitting beside a μ⁺: "electrons … don't attract"). Everything in W.exo flies straight between events
+   (turned only by magnets, nuclei passed, matter's slowing): a μ⁺, π⁺, K⁺, (μα)⁺ or strangelet at eV energies feels no
+   pull from an electron or ion beside it, nor they from it. A plan: below some energy (a few keV), a charged one acts
+   and is acted on by Coulomb's law with the store's charges, its potential energy in totalEnergy, integrated with the
+   step (as a heavy MD particle), going back to straight flight above it; then a slow μ⁺ and a free electron can meet and
+   recombine into muonium (muoniumForm has it taking an electron from an atom only). A physics change to the books;
+   waiting for the owner's answer.
+124. **Antimatter's exotic atoms** (the owner, 2026-11-28: "check if everything i described also happens with other
+   negative (or positive in antimatter) particles"). Checked: a μ⁺, π⁺, K⁺ or proton slowing in antimatter is never
+   caught by an antinucleus (XA_SPS holds μ⁻, π⁻, K⁻; xaTarget skips antiatoms), so there is no antimuonic antihydrogen
+   (μ⁺p̄) or antimuonic antiatom; the mirror of 1.27's exotic atoms, with the same rates (CPT). Waiting for the owner.
 
 **Bug test (2026-11-08, the owner: "You are now a bug tester").** Every setup run 90 frames in the headless page with a
 save/load round trip and the Inspect cards; 24 rounds of random placing (12 particles of any kind) and firing (4 shots,
