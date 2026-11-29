@@ -2294,6 +2294,24 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   for matter's: in 3-D the step after a capture jumps by a few hundredths of an eV (μ⁻ on carbon 0.02–0.06, its mirror
   up to 0.5): the Auger particles beside the ion. With Exotic atoms off, nothing changes in antimatter. Check: f_139
   `antixa`.
+- **Antimatter's muon-catalysed fusion and antihypernuclei** (the owner: "can you fix all the limits"). Antimuonic
+  antihydrogen now does what muonic hydrogen does, mirrored (`ccRun`: the matter process run with every particle made
+  its antiparticle): it hands its μ⁺ to a heavier antihydrogen isotope or a heavier antiatom (μ⁺d̄ + t̄ → μ⁺t̄ + d̄), and
+  in the antimolecule the antinuclei fuse (d̄μ⁺t̄ → ᾱ + n̄, d̄μ⁺d̄ → ³H̄e + n̄ or t̄ + p̄), the μ⁺ freed or stuck to the anti-α
+  (new species (μ⁺ᾱ)⁻, `muHeb`); same rates. A K⁺ absorbed by an antinucleus can now leave its Λ̄ bound: an
+  antihypernucleus (made with each hypernucleus's entry, `ahyg…`, ⁴Λ̄H̄ keeping its own), decaying as the hypernucleus
+  does with every product its antiparticle; no strong hits of an antihypernucleus on matter here. Measured: a μ⁺d̄
+  among antideuterium and antitritium fuses (flat and 3-D), K⁺ in anticarbon made ¹²Λ̄C̄ (seeds 1–40) which decayed to
+  ¹²C̄ π⁰ 2γ or ¹⁰B̄ p̄ n̄ γ; nothing of matter made. Check: f_139 `amcf`.
+- **The 3-D jump after a capture is not the capture's** (looked into for the same request). The capture closes its books
+  to 10⁻¹¹ eV; the jump is in the next step, and an ordinary C³⁺ with the same three electrons leaving it at 70–160 eV
+  jumps the same (0.024 eV against 0.028). It shrinks with the step (fixed steps 5·10⁻⁴, 10⁻⁴, 2·10⁻⁵ tu: 0.016,
+  0.0035, 0.00003 eV): the split of the step, the lepton forces on the inner steps while the ion only moves on the outer
+  one, so a fast electron leaving an ion pushes an ion that stands still for the whole outer step. In the flat game such
+  electrons fly ballistically above 20 eV, so it does not show there. Mending it means moving the ions on the inner
+  steps too (the integrator, in JavaScript and the Rust kernel) or much shorter outer steps whenever a free electron is
+  near an ion (3-D scenes with free electrons would slow many times): left, as a known limit of the 3-D integrator,
+  for every ionization in 3-D alike, not only captures.
 - **Bug fix: π-stacking in 3-D hung on H₂.** `ringType` asked a hydrogen's partner whether it was a ring carbon, and an
   H₂'s partner is the other hydrogen, which asked back: the stack overflowed (found turning Maximum realism on in 3-D
   with two H₂). It asks only a carbon now. Check: f_139 `ringh2`.

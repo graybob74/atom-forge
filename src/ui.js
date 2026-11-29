@@ -2083,7 +2083,7 @@ const XP_ABOUT = {
   W: 'A carrier of the weak force, the one that turns a neutron into a proton in β decay (there through a W far too heavy to make: it is borrowed for 10⁻²⁶ s). Made for real only above about 80 GeV. Above about 100 GeV the weak force and electromagnetism are one force (electroweak); the W and Z are heavy, and the photon is not, because of the Higgs field. Its decays follow the weak force’s handedness: it acts on left-handed particles only.',
   Z: 'The neutral carrier of the weak force, a heavy cousin of the photon (91 GeV). It decays into any fermion pair light enough: quarks (two jets of hadrons), charged leptons, or neutrinos, which leave unseen; that invisible 20% told LEP there are three light neutrino kinds.',
   H: 'The particle of the Higgs field, a ripple in the field that fills all space (125 GeV, found at CERN in 2012). The field’s value everywhere gives the W and Z their masses (so the weak force is short-ranged while the photon is massless) and the quarks and charged leptons theirs; most of a proton’s mass is not from it but from the energy of its quarks and gluons. Spin 0, the only fundamental particle without spin. It lives 1.6×10⁻²² s and decays mostly to the heaviest pair it can make: b b̄ 58%, a W pair 21% (one W virtual: 125 GeV is too little for two), gluons, τ τ, c c̄, a Z pair, and rarely two photons (0.23%), the decay it was found in. Made at the LHC mostly by two gluons fusing, about one collision in a billion.' }; // (W, Z: 1.27; H: feature 25)
-function hypName(sp) { const d = XP[sp]; return `${ELEMENTS[d.Z].name}-${d.Z + d.N + 1} hypernucleus (${d.Z + d.N === 2 ? 'the hypertriton' : nucSym(d.Z, d.N) + ' with a Λ'})`; }
+function hypName(sp) { const d = XP[sp]; if (d.anti) return `Anti-${ELEMENTS[d.Z].name.toLowerCase()}-${d.Z + d.N + 1} antihypernucleus (${d.Z + d.N === 2 ? 'the antihypertriton' : nucSymA(d.Z, d.N, true) + ' with a Λ̄'})`; return `${ELEMENTS[d.Z].name}-${d.Z + d.N + 1} hypernucleus (${d.Z + d.N === 2 ? 'the hypertriton' : nucSym(d.Z, d.N) + ' with a Λ'})`; } // (an antihypernucleus, 1.39.6)
 function selXHead() {
   const X = R.selX; if (!X) return null;
   if (X.kind === 'exo') return X.o.dead ? null : [X.o.x, X.o.y];
@@ -2110,7 +2110,7 @@ function selXHTML() {
     if (m < 2000) kv.push(['In electron masses', fmtNum(m / 0.51099895, 4)]); // (1.39.2: its own row, and only where it helps)
     if (d.res && m !== d.m) kv.push(['Table mass', fmtMassMeV(d.m, 5)], ['Width Γ', fmtMassMeV(d.w, 3).replace('/c²', '')]); // ("Rest mass": this one's, drawn from its width)
     if (XP_QUARKS[o.sp]) kv.push(['Made of', XP_QUARKS[o.sp]]);
-    if (d.hyp) kv.push(['Made of', `${nucSym(d.Z, d.N)} (${d.Z} p, ${d.N} n) and a Λ (u d s)`], ['Λ bound by', fmtE(d.BL * MEV)]);
+    if (d.hyp) kv.push(d.anti ? ['Made of', `${nucSymA(d.Z, d.N, true)} (${d.Z} p̄, ${d.N} n̄) and a Λ̄ (ū d̄ s̄)`] : ['Made of', `${nucSym(d.Z, d.N)} (${d.Z} p, ${d.N} n) and a Λ (u d s)`], [d.anti ? 'Λ̄ bound by' : 'Λ bound by', fmtE(d.BL * MEV)]);
     kv.push(...gyroRows(d.q, m / PHYS.AMU_MEV, o.gam, o.v, o.x, o.y, null));
     if (d.hypo) kv.push(['Status', 'hypothetical']); // (1.39, item 103)
     if (d.unseen) kv.push(['Status', 'predicted, not yet seen']); // (1.39.3)

@@ -1243,7 +1243,7 @@ function exoInside(ctx, o, x, y, c, hx) {
     ctx.globalCompositeOperation = 'source-over';
     drawSprite(nsp, x, y);
     if (d.hyp) { // the Λ: in the lowest orbit, so at the middle, ringed so it stands out
-      drawSprite(ballSprite(_xpHex.Lam || (_xpHex.Lam = '#' + XP.Lam.col.map(v => v.toString(16).padStart(2, '0')).join('')), b), x, y);
+      { const lk = d.anti ? 'Lamb' : 'Lam'; drawSprite(ballSprite(_xpHex[lk] || (_xpHex[lk] = '#' + XP[lk].col.map(v => v.toString(16).padStart(2, '0')).join('')), b), x, y); } // (an antihypernucleus's Λ̄, 1.39.6)
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, b * 0.25); ctx.beginPath(); ctx.arc(x, y, b * 1.05, 0, Math.PI * 2); ctx.stroke();
       return nsp.rn + 2;
     }

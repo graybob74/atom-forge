@@ -1174,6 +1174,30 @@ PARTS.gxspin = async (page, check) => { // (item 122, stage 2: g-xTB's spins: bo
     go(X, 120, () => { worst = Math.max(worst, Math.abs(books(X, E0, b0))); }); o.worst = worst; o.miss = X.XQ.gxMiss || 0; o.uEnd = X.XQ.gs.u; o.probes = X.GXS.probes;
     check(o.u === 4 && o.mO === 4 && o.worst < 0.03 && !o.miss, `item 122 g-xTB spins: eight molecules with two O₂ among them settle at four unpaired electrons (one on each oxygen atom of the O₂) within four steps; 120 steps on, the books with the bath within ${o.worst.toExponential(0)} eV (${o.probes} times the neighbouring spin states were tried)`, 'item 122 g-xTB spins mixture: ' + JSON.stringify(o)); }
 };
+PARTS.amcf = async (page, check) => { // (1.39.6: antimatter's muon-catalysed fusion, and antihypernuclei)
+  const books = (X) => X.totalEnergy().total - X.W.ledger.nuc + X.W.ledger.bath, out = {};
+  for (const d3 of [false, true]) {
+    const X = load('all', { seed: 11 }), W = X.W; X.PRESETS[d3 ? 'd3empty' : 'empty'].build(); W.T = 30; W.gamma = 0; W.decayOn = true; W.warp = 3e8; X.RP.exo = true;
+    for (let i = 0; i < 6; i++) { const a = X.addNuc(1, 1 + (i % 2), 1, Math.cos(i) * 1.2, Math.sin(i) * 1.2, 0, 0, true); if (d3) a.z = 0; }
+    const o = X.addExo('muDb', 0, 0, 0.02, 1, 0); if (d3) { o.z = 0; o.uz = 0; }
+    X.forcesNoEvents(); let E = books(X), worst = 0; const evs = new Set();
+    for (let i = 0; i < 4000; i++) { X.step(0.002); const e = books(X); worst = Math.max(worst, Math.abs(e - E)); E = e; for (const ev of W.events) evs.add(ev.text); }
+    out[d3 ? 'd3' : 'flat'] = { fus: W.count.fusion, worst: +worst.toExponential(1), matter: W.parts.some(p => !p.dead && p.k === X.NUC && p.Z > 0 && !p.anti) || W.exo.some(q => !q.dead && ['muD', 'muT', 'muP', 'muHe', 'mu-'].includes(q.sp)), txt: [...evs].filter(t => /fusion/.test(t)).join(' | ').slice(0, 120) };
+  }
+  let made = 0, dec = 0, hm = 0; const htx = new Set();
+  for (let seed = 1; seed <= 40 && made < 1; seed++) {
+    const X = load('all', { seed }), W = X.W; X.PRESETS.empty.build(); W.T = 0; W.gamma = 0; W.decayOn = true; W.warp = 1; X.RP.exo = true;
+    X.addNuc(6, 6, 6, 0, 0, 0, 0, true); X.addExo('K+', 0.8, 0, 5, -1, 0); X.forcesNoEvents();
+    for (let i = 0; i < 1500; i++) X.step(0.0005);
+    const h = W.exo.filter(o => !o.dead && X.XP[o.sp].hyp && X.XP[o.sp].anti); if (!h.length) continue;
+    made++; W.warp = 1e6; for (let i = 0; i < 3000 && h.some(o => !o.dead); i++) X.step(0.0005); if (h.every(o => o.dead)) dec++;
+    for (const ev of W.events) if (/Λ̄/.test(ev.text)) htx.add(ev.text);
+    if (W.parts.some(p => !p.dead && p.k === X.NUC && p.Z > 0 && !p.anti)) hm++;
+  }
+  out.hyp = { made, dec, matter: hm, txt: [...htx].slice(-2).join(' | ').slice(0, 160) };
+  const ok = ['flat', 'd3'].every(k => out[k].fus >= 1 && !out[k].matter && out[k].worst < 0.05) && made >= 1 && dec >= 1 && hm === 0;
+  check(ok, `1.39.6 antimatter's muon-catalysed fusion (${out.flat.txt}) and antihypernuclei from a K⁺ in anticarbon (${out.hyp.txt}): nothing of matter made`, '1.39.6 amcf: ' + JSON.stringify(out));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;
