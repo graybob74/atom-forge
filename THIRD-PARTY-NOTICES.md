@@ -43,7 +43,7 @@ offered in Settings).
   and shown with the licence texts in the game's Help.
 - The source the module is built from is in this repository: `gx/axtb/` (axtb's crates `base`, `axtb`, `d4`,
   `solvation`, `gxtb`) with Atom Forge's changes, each marked in the source and listed in `gx/README.md` (an outside
-  potential per atom, the orbital count), and Atom Forge's wrapper `gx/src/lib.rs`, under the same licence.
+  potential per atom, the orbital count, spin states the game chooses), and Atom Forge's wrapper `gx/src/lib.rs`, under the same licence.
 - The other Rust crates compiled into the module (faer, rayon and the crates they need, the Rust standard library)
   are under the MIT licence or offer it; `gx/CRATES.md` lists them with their licence texts.
 

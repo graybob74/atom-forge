@@ -1037,7 +1037,7 @@ function boSet(v) {
   const on = !!v, qm = v === 2;
   if (on === BO.on && qm === BO.qm) return;
   if (BO.on && qm !== BO.qm && W.parts.length) { BO.on = false; boSync(); } // (the other model: every member leaves first, then joins again)
-  if (GX.on) gxForget(); XQ.gref = null;
+  if (GX.on) gxForget(); XQ.gref = null; XQ.gs = null;
   BO.on = on; BO.qm = qm; XQ.qsh = null; XQ.qsh1 = null; XQ.sig = ''; XQ.pq.length = 0; XQ.ids = null; XQ.pv = null;
   for (const p of W.parts) { p._dq = 0; p._dqv = 0; }
   if (W.parts.length) { boSync(); if (on) BO.any = true; }
@@ -1054,7 +1054,7 @@ function boQmMethod(m) {
   const was = BO.on && BO.qm && W.parts.length;
   if (was) { BO.on = false; boSync(); }
   if (XQ.method === 6) gxForget();
-  XQ.gref = null; XQ.method = m; XQ.qsh = null; XQ.qsh1 = null; XQ.sig = ''; XQ.pq.length = 0; XQ.ids = null; XQ.pv = null;
+  XQ.gref = null; XQ.gs = null; XQ.method = m; XQ.qsh = null; XQ.qsh1 = null; XQ.sig = ''; XQ.pq.length = 0; XQ.ids = null; XQ.pv = null;
   if (was) { BO.on = true; boSync(); BO.any = true; }
 }
 
@@ -1213,7 +1213,7 @@ function qmPass(forces) {
   /* (item 122) g-xTB: the module's calculation. A step it does not settle (warm, then from its own start) is GFN2-xTB's,
      below, and the jump between the two methods' energies at the same place is booked by gxBook, both ways. */
   XQ.gx = false;
-  if (XQ.method === 6 && GX.on) { const Eg = gxPass(mem, Z, xyz, charge, anyV ? vext : null, forces, t0, sig); if (Eg !== null) return Eg; }
+  if (XQ.method === 6 && GX.on) { XQ.gz = Z; const Eg = gxPass(mem, Z, xyz, charge, anyV ? vext : null, forces, t0, sig); if (Eg !== null) return Eg; }
   const qmE = xqB() === 2 ? XTB.gfn2Energy : XTB.gfn1Energy; // (GFN2-xTB, 1.26: its D4 dispersion is inside, self-consistent)
   const sp = !!xqSp(), same = XQ.sig === sig, newer = XQ.method !== 1 || sp; // (1.26: GFN2 and spin polarization start a changed cluster from its members' last state, and a cold one with more iterations)
   const g0 = same ? (newer && !forces ? XQ.qsh : xqGuess()) : newer ? xqGuessById(mem, Z) : null; // (1.26: a measurement starts from the last step's own state, which is where it measures between steps)
@@ -1273,15 +1273,28 @@ function qmPass(forces) {
   return E;
 }
 const XQ_K = 50;
-/* g-xTB's pass (item 122): as qmPass's end, from the module (src/gxtb.js; its dispersion is inside). Paired spins, or
-   one unpaired electron when the count is odd. null when it does not settle: the step is then GFN2-xTB's. */
+/* g-xTB's pass (item 122): as qmPass's end, from the module (src/gxtb.js; its dispersion is inside), in the spin
+   state gxSpin keeps for the cluster. null when it does not settle: the step is then GFN2-xTB's. */
 function gxPass(mem, Z, xyz, charge, vext, forces, t0, sig) {
-  const n = mem.length, QP = S.qp, d3 = W.d3, o = { grad: forces, vext, sig, measure: !forces };
-  let r, it = 0;
-  try { r = GX.energy(Z, xyz, charge, null, o); it = r.iterations; if (!r.converged) { r = GX.energy(Z, xyz, charge, null, { ...o, cold: true }); it += r.iterations; } } catch (e) { r = null; }
-  if (!r || !r.converged) { if (forces) XQ.gxMiss = (XQ.gxMiss || 0) + 1; return null; }
+  const n = mem.length, QP = S.qp, d3 = W.d3;
+  let ne = -charge; for (let m = 0; m < n; m++) ne += Z[m];
+  let st = XQ.gs && XQ.gs.sig === sig ? XQ.gs : null; const fresh = !st;
+  if (!st) st = gxSpinStart(mem, sig, ne);
+  let it = 0;
+  const run = (br, o) => { let r; try { r = GX.energy(Z, xyz, charge, br.u, { vext, sig, grad: forces, measure: !forces, unrestricted: br.un, ...o }); } catch (e) { return null; } it += r.iterations; return r.converged ? r : null; };
+  let r = run(st, st.seed ? { seed: st.seed, cold: true } : {});
+  /* (a change of state in the middle of a step: the step's second half-kick is the new state's force where the old
+     state's would have kept the books, so the kinetic energy ends off by v·ΔF·dt/2 + (F'² − F²)·dt²/8m per atom;
+     that goes with the drop) */
+  const kick = (g0, g1) => { const VX = S.vx, VY = S.vy, VZ = S.vz, h = 0.5 * W.dt; let k = 0;
+    for (let m = 0; m < n; m++) { const a = mem[m], i = a.i, im = a.im; for (let c = 0; c < (d3 ? 3 : 2); c++) { const f0 = -g0[m][c], f1 = -g1[m][c], v = c === 0 ? VX[i] : c === 1 ? VY[i] : VZ[i]; k += v * (f1 - f0) * h + 0.5 * im * h * h * (f1 * f1 - f0 * f0); } }
+    return k; };
+  if (forces && !XQ.hold && !PI.on) { r = gxSpin(st, r, run, ne, sig, xyz, kick); st.seed = null; XQ.gs = st; } // (a measurement, a change being measured and beads keep the state the cluster is in)
+  else if (fresh && forces) XQ.gs = st;
+  if (!r) { if (forces) XQ.gxMiss = (XQ.gxMiss || 0) + 1; return null; }
   XQ.gx = true;
-  if (forces) { XQ.calls++; XQ.it += it; XQ.ms += performance.now() - t0; XQ.sig = ''; XQ.qsh = null; XQ.ref = null; XQ.unsettled = false; } // (GFN2's warm starts are not this step's)
+  if (forces) { XQ.calls++; XQ.it += it; XQ.ms += performance.now() - t0; XQ.sig = ''; XQ.qsh = null; XQ.ref = null; XQ.unsettled = false; // (GFN2's warm starts are not this step's)
+    for (let m = 0; m < n; m++) mem[m].gxm = r.mag[m]; } // (each atom's unpaired electrons, for the cluster it is in next)
   let E = r.E - r.Eext; for (let m = 0; m < n; m++) E -= qmAtomE(Z[m], 2); // (the outside potential's energy is the kernel's pairs')
   for (let m = 0; m < n; m++) { const p = mem[m], q = r.q[m]; QP[p.i] = q - p.q; p.qpol = q - p.q; p.qf = 0; p.qi = 0; }
   const Bd = r.bonds;
@@ -1298,6 +1311,58 @@ function gxPass(mem, Z, xyz, charge, vext, forces, t0, sig) {
     gxBook(1, sig, E, g, xyz);
   }
   return E;
+}
+/* ---- g-xTB's spins (item 122, stage 2). axtb computes one spin state at a time: a set number u of unpaired electrons,
+   and with none, every orbital holding a pair. A bond pulled apart, O₂, a lone atom are not that, so the game keeps,
+   per cluster, the state it is in and changes it when another lies lower:
+     paired      u = 0 (or 1 when the count is odd), one orbital set for both spins;
+     parted      u = 0 with two spin channels: as many up as down, but not in the same places (a bond breaking into two
+                 radicals; found from the paired state with its top pair turned GXS.TH toward the lowest empty orbital);
+     u unpaired  u = 2, 3, 4 … (O₂ and an oxygen atom two, a nitrogen atom three).
+   A cluster is in one state from step to step, each step starting from that state's last result, so its energy is one
+   smooth surface. The neighbours are tried (a second and third calculation on that step) only when the levels say they
+   may lie lower: with less than GXS.G between an occupied level and an empty one (of either spin), and a parted or
+   unpaired state's lower neighbour in any case; at most every st.cool steps (5, doubling to 40 while nothing changes,
+   at once when a paired state's gap has closed further). The lowest is taken, and the drop from the state it
+   was in, at the same positions, goes to the heat bath, as the GFN methods' probe books its switch: the books stay
+   closed. Parted with no atom left magnetized is paired again. A cluster whose members changed starts in the state its
+   atoms' unpaired electrons (p.gxm, from the step before) add up to. ---- */
+const GXS = { G: 9.5, TH: 0.5, EPS: 1e-4, MMIN: 0.02, K0: 5, KMAX: 40, swaps: 0, drop: 0, probes: 0 };
+function gxSpinStart(mem, sig, ne) {
+  const p = ne & 1, n = mem.length; let M = 0, A = 0; for (const a of mem) { const m = a.gxm || 0; M += m; A += Math.abs(m); }
+  const st = { sig, u: p, un: false, seed: null, cool: GXS.K0, wait: 0, gapP: Infinity };
+  if (A < 0.3) return st;
+  let u = 2 * Math.round((Math.abs(M) - p) / 2) + p; u = Math.max(p, Math.min(u, ne));
+  const seed = new Array(n); for (let m = 0; m < n; m++) seed[m] = mem[m].gxm || 0;
+  if (u === 0) { st.un = true; st.seed = seed; } else { st.u = u; if (u > p) st.seed = seed; }
+  return st;
+}
+function gxSpin(st, r, run, ne, sig, xyz, kick) {
+  const p = ne & 1, paired = !st.un && st.u === p, cand = [];
+  const gap = r ? Math.min(r.fr[1] - r.fr[0], r.fr[3] - r.fr[2], r.fr[1] - r.fr[2], r.fr[3] - r.fr[0]) : 0, near = !r || gap < GXS.G; // (the least an electron needs to reach an empty level, of its own spin or the other)
+  const flat = r && st.un && Math.max(...r.mag.map(Math.abs)) < GXS.MMIN;
+  if (paired && r && gap < st.gapP - 0.15) st.wait = 0; // (the gap closing since it was last tried)
+  st.wait--;
+  const due = !r || st.wait <= 0;
+  const part = () => { if (p) return; const rr = run({ u: 0, un: false }, { pair: true }); if (rr) { if (!paired) cand.push([{ u: 0, un: false }, rr]); const b = run({ u: 0, un: true }, { part: GXS.TH }); if (b && b.E < rr.E - GXS.EPS) cand.push([{ u: 0, un: true }, b]); } };
+  const other = (u) => { if (u < p || u > ne) return; const x = run({ u, un: false }, {}); if (x) cand.push([{ u, un: false }, x]); };
+  if (flat && !due) { const rr = run({ u: 0, un: false }, {}); if (rr) cand.push([{ u: 0, un: false }, rr]); }
+  if (due) {
+    if (paired) { if (near) { part(); other(p + 2); st.gapP = gap; } }
+    else if (st.un) { if (flat || !r) { const rr = run({ u: 0, un: false }, {}); if (rr) cand.push([{ u: 0, un: false }, rr]); } other(2); }
+    else { if (st.u - 2 === 0) part(); else other(st.u - 2); if (near) other(st.u + 2); }
+  }
+  if (!cand.length) { if (due) { st.cool = Math.min(2 * st.cool, GXS.KMAX); st.wait = st.cool; } return r; }
+  GXS.probes++;
+  let best = null; for (const c of cand) if (!best || c[1].E < best[1].E) best = c;
+  // (parted and flat: the paired state is the same one, and the cheaper to carry on with)
+  const take = !r || best[1].E < r.E - GXS.EPS || (flat && !best[0].un && best[0].u === 0 && best[1].E < r.E + GXS.EPS);
+  if (!take) { st.cool = Math.min(2 * st.cool, GXS.KMAX); st.wait = st.cool; return r; }
+  let Eold = r ? r.E : null;
+  if (Eold === null) { const ref = XQ.gref; if (ref && ref.kind === 1 && ref.sig === sig && W.step - ref.step <= 1) { Eold = ref.E; for (let m = 0; m < xyz.length; m++) for (let c = 0; c < 3; c++) Eold += ref.g[3 * m + c] * (xyz[m][c] - ref.x[3 * m + c]); let ea = 0; for (let m = 0; m < xyz.length; m++) ea += qmAtomE(XQ.gz[m], 2); Eold += ea + best[1].Eext; } } // (the state it was in did not settle: where it was, carried along its slope)
+  if (Eold !== null) { const d = Eold - best[1].E - (r && r.g && best[1].g ? kick(r.g, best[1].g) : 0); W.ledger.bath += d; BO.bath += d; GXS.drop += d; }
+  GXS.swaps++; st.u = best[0].u; st.un = best[0].un; st.cool = GXS.K0; st.wait = 1; st.gapP = Infinity; // (and its own neighbours on the next step: two O₂ go from none unpaired to four in two steps)
+  return best[1];
 }
 /* Which method a g-xTB cluster's step was (1 g-xTB, 0 GFN2-xTB for a step g-xTB did not settle), and the jump when it
    changes: the energy now, against the last step's carried along its own slope to the positions now (E + g·Δx, second

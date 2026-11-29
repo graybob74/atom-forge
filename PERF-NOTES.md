@@ -2114,6 +2114,52 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   (one thread, a step): flat water 268 → 48–53 ms, 3-D water 457 → 66, two H₂ 21 → 8–11 (flat), 30 → 12–15 (3-D);
   Maximum realism two H₂ 0.58 → 0.28 s (flat), 0.77 → 0.24 s (3-D), one water 7.5 → 1.4 s. The central differences
   stay as the check (`o.numeric`). Check: f_139 `fci` (analytic against numerical).
+- **g-xTB, stage 2: spins** (the owner, 2026-11-28: "just build spins for now"; planned item 122). Stage 1 kept a
+  cluster's electrons paired (one unpaired when the count is odd), so a bond pulled apart did not end as two radicals,
+  O₂ was a singlet 1.30 eV too high and a lone O atom 2.58 eV above its own free atom. axtb computes one spin state at
+  a time; the game now keeps, per cluster, the state it is in and changes it when another lies lower (`gxSpin`, bo.js):
+  - *The states.* Paired (one orbital set for both spins); parted (two spin channels, as many up as down but not in
+    the same places: a bond breaking into two radicals); u unpaired (2, 3, 4 …: O₂ and an O atom two). A cluster stays
+    in its state from step to step, each step starting from that state's last result, so its energy is one smooth
+    surface; a measurement never changes the state.
+  - *When the neighbours are tried.* Only when the levels allow: less than 9.5 eV between an occupied level and an
+    empty one of either spin (water 20, CO₂ 14, benzene 10.7 eV: never; H₂ at 1.3 Å, an O–H at 1.5 Å, O₂ 5.9: yes),
+    and a parted or unpaired state's lower neighbour in any case; at most every 5 steps, doubling to 40 while nothing
+    changes, at once when a paired state's gap has closed 0.15 eV further. The lowest of what was tried is taken.
+  - *Finding the parted state.* A small push on the paired state never finds it (the SCF's mixer returns to the paired
+    solution, a saddle: nudges of 0.2 to 1.5 electrons failed at every distance from 1.5 Å out), and a fresh start
+    from ±1 on the atoms only beyond 1.8 Å. What works at every distance where it exists: start from the paired state with the two
+    electrons of one orbital parted, one spin's orbital turned 0.5 rad toward the lowest empty orbital and the
+    other's away (`gx_part`). Which occupied orbital: not always the highest (water's is a lone pair; its O–H bond
+    lies under it, and with the highest the parted state was first found at 2.0 Å, 0.37 eV down, a jump), but the
+    one within 0.3 Eh that shares its atoms most with the empty one for the least energy between them. Then H₂'s
+    parted state appears at 1.38 Å with no jump (2 meV at 1.40, 63 at 1.50), water's O–H at 1.76 Å (7 meV; 35 at
+    1.80), methane's C–H between 1.9 and 2.0 Å (15 meV at 2.0), a C–C between 2.4 and 2.6 Å (13 meV at 2.6).
+  - *The books.* The drop from the old state to the new at the same positions goes to the heat bath, as the GFN
+    methods' probe books its switch. One thing more was needed: the change happens at a step's force evaluation, so
+    that step's second half-kick is the new state's force where the old state's would have kept the books; the
+    kinetic energy ends off by v·ΔF·dt/2 + (F′² − F²)·dt²/8m per atom, which is booked with the drop. Without it a
+    strongly vibrating H₂ (crossing 1.38 Å twice a period) opened the books by 6 meV at each change (0.047 eV in 600
+    steps, 20 changes); with it 0.006 eV.
+  - *Measured in the game.* H₂ given 6.4 eV comes apart into two atoms: 0.000 eV from free, one unpaired electron
+    each, 1.77 eV of motion left (6.4 − 4.64 = 1.76), 0.003 eV through the bath, books within 6e-3 eV. Two H atoms
+    3 Å apart fall together with no hump (stage 1's crossing of the paired and two-unpaired curves stood 0.45 eV
+    above two atoms at 1.97 Å) to −4.63 eV. O₂: two unpaired, 5.11 eV below its atoms (5.12 measured; 5.21 without
+    zero-point energy). A lone O atom: 0 eV. Water with a hydrogen knocked out at 7 eV: OH and H, 4.36 eV below the
+    atoms, 0.004 eV through the bath (0.33 eV before the right orbital was parted), books within 2e-2 eV over 250
+    steps. Eight molecules with two O₂: four unpaired electrons within four steps, books 1e-3 eV over the next 120.
+    The same run twice is the same to the last bit. The hot mixture costs 34 ms a step against stage 1's 20 (two
+    spin channels cost twice one).
+  - *In axtb* (`gx/README.md`): two spin channels with no unpaired electron, a magnetization seed for a start, a
+    start from a state with the other number of channels; off, every number is upstream's (the nine reference
+    molecules still to 3e-14 Eh).
+  - *Limits.* Two H atoms meeting head-on show the integrator's own transient at the inner wall (0.09 eV at 0.47 Å,
+    gone after; GFN2 with spins 0.03 at the same place). With an odd electron count the parted start is not used
+    (H₂ breaking beside a lone radical goes by the three-unpaired state instead: a kink, not a smooth parting). The
+    9.5 eV threshold is a measured choice for H–H, O–H, C–H and C–C; a bond that parts with a wider gap would be
+    caught late, the drop then going to the bath. After a load or an undo the first step finds the state again.
+  - Still not in Settings: the entry, Help, cost tags and Maximum realism are the next stage. Tests: `f_139`
+    `gxspin` (five checks; fails on stage 1).
 - **g-xTB as a quantum-bonds method, stage 1: the module and method 6, not yet in Settings** (planned item 122; the
   owner, 2026-11-28: "build it along with the other things that needed my ok"). g-xTB 2.0.1 as axtb computes it
   (Rust, LGPL-3.0-or-later) is in the page as a WebAssembly module of its own, and the quantum pass can run on it.
@@ -5372,8 +5418,8 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
      (2026-11-28): on the proposals above (the reference axtb's checked values, the fallback GFN2).
    - **Built so far (1.39.6, stage 1)**: the module with the outside potential, quantum method 6 in the game's pass
      (flat and 3-D, the books, the fall-back step), its checks, the notices; see 1.39.6. **Left, in this order**:
-     (2) the game's spin handling in the Rust (a spin-free Fermi level, the stability probe and its bath booking), then
-     the H₂ and O₂ curves and the radical mixtures again; (3) the Settings entry "g-xTB" with its Help text and cost
+     ~~(2) the game's spin handling~~ built (1.39.6, stage 2: a spin state per cluster, changed when a neighbour lies
+     lower, not the spin-free Fermi level first proposed: g-xTB runs at 0 K, where that has no smooth form); (3) the Settings entry "g-xTB" with its Help text and cost
      tag, Maximum realism, saves; (4) the measured comparison in the page (speed against GFN2 at 6, 19, 37 atoms on
      the owner's machine) and the release.
 123. **Slow charged particles in flight pulled by the charges around them** (the owner, 2026-11-28, a picture of an

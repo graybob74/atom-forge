@@ -6,6 +6,8 @@
    axtb computes it (github.com/atomsforhumanity/axtb, a Rust implementation; LGPL-3.0-or-later, carried with Atom
    Forge's changes in gx/axtb/, the wrapper in gx/src/lib.rs). The module (src/wasm/gxtb.wasm, built from gx/ for
    wasm32-wasip1; build.js embeds it as GXTB_WASM_B64) has a memory of its own and runs on the thread that calls it.
+   Spins (stage 2): GX.energy computes one spin state (paired, parted, or a number of unpaired electrons); which one a
+   cluster is in is gxSpin's business (bo.js).
    There is no JavaScript twin: without WebAssembly, or without the module, the method is not offered (boQmMethod
    keeps the method it had).
    GX.energy is the one call, shaped as FCI.energy: energy (eV), forces' slopes (eV/Å), Mulliken charges, Mayer bond
@@ -61,7 +63,7 @@ function gxLoad(then) {
 /* room in the module's memory for a cluster of n atoms (grown when a larger one comes) */
 function gxRoom(n) {
   if (n <= GX.cap) return GX.ptr;
-  const ex = GX.ex, old = GX.ptr, oc = GX.cap, sz = (c) => ({ z: 4 * c, x: 24 * c, v: 8 * c, g: 24 * c, q: 8 * c, b: 8 * c * c, o: 32, e: 512 });
+  const ex = GX.ex, old = GX.ptr, oc = GX.cap, sz = (c) => ({ z: 4 * c, x: 24 * c, v: 8 * c, s: 8 * c, g: 24 * c, q: 8 * c, m: 8 * c, t: 8 * c, b: 8 * c * c, o: 64, e: 512 });
   if (old) { const s = sz(oc); for (const k of Object.keys(s)) ex.gx_dealloc(old[k], s[k]); }
   const cap = Math.max(n, 8), s = sz(cap), p = {}; for (const k of Object.keys(s)) p[k] = ex.gx_alloc(s[k]);
   GX.cap = cap; GX.ptr = p; return p;
@@ -75,34 +77,41 @@ function gxForget() { if (GX.on) for (const c of GX.calcs.values()) GX.ex.gx_dro
    o.grad: the slopes too; o.vext: the outside potential at each atom (Hartree per unit charge) or null; o.sig: the
    cluster's signature (its calculator is kept under it; without one the atoms and charge are it); o.measure: leave
    the calculator's start as it was; o.cold: start the SCF from g-xTB's own start, not the calculator's last state.
-   Returns { E, Eext (eV), g (eV/Å, rows) or null, q, bonds (n × n), converged,
-   iterations, nao }; converged false (and no numbers) when the SCF did not settle; throws on anything else. */
+   Spins (stage 2): o.unrestricted: two spin channels also with no unpaired electron; o.seed: a magnetization per atom
+   that a fresh start begins from and a warm one is nudged by; o.take { u, unrestricted }: start from that
+   calculator's last state; o.part (an angle): start from the paired calculator's state (its last call asked for the
+   pair) with the top two electrons parted by that angle; o.pair: also tr, the frontier pair's pattern per atom (a seed for parting spins).
+   Returns { E, Eext (eV), g (eV/Å, rows) or null, q, bonds (n × n), converged, iterations, nao, mag (alpha minus
+   beta electrons per atom), fr (the highest occupied and lowest empty level of the alpha and the beta channel, eV), u }; converged false (and no numbers) when the SCF did not settle; throws on anything else. */
 GX.energy = function (Z, xyz, charge, uhf, o = {}) {
   if (!GX.on) throw new Error('g-xTB: ' + (GX.note || 'not loaded'));
   const n = Z.length, ex = GX.ex, p = gxRoom(n), B = GX.BOHR, EH = GX.EH;
   const ne = Z.reduce((a, z) => a + z, 0) - charge, u = uhf === null || uhf === undefined ? ne % 2 : uhf;
-  const key = (o.sig || 'z:' + Z.join(',')) + '|' + charge + '|' + u;
+  const base = (o.sig || 'z:' + Z.join(',')) + '|' + charge + '|', key = base + u + (o.unrestricted ? 'u' : '');
   new Int32Array(GX.mem.buffer, p.z, n).set(Z);
   const X = new Float64Array(GX.mem.buffer, p.x, 3 * n); for (let i = 0; i < n; i++) { X[3 * i] = xyz[i][0] / B; X[3 * i + 1] = xyz[i][1] / B; X[3 * i + 2] = (xyz[i][2] || 0) / B; }
   let c = GX.calcs.get(key);
   if (!c) {
-    const h = ex.gx_new(n, p.z, p.x, charge, u, GX.ACC, GX.ETEMP, GX.MAXIT);
+    const h = ex.gx_new(n, p.z, p.x, charge, u, GX.ACC, GX.ETEMP, GX.MAXIT, o.unrestricted ? 1 : 0);
     if (h < 0) throw new Error('g-xTB: ' + gxErrText());
     c = { h, n, t: 0 }; GX.calcs.set(key, c); GX.news++;
     if (GX.calcs.size > GX.keep) { let old = null, ok = null; for (const [k, v] of GX.calcs) if (v !== c && (!old || v.t < old.t)) { old = v; ok = k; } ex.gx_drop(old.h); GX.calcs.delete(ok); }
   }
   c.t = ++GX.tick;
+  if (o.take) { const src = GX.calcs.get(base + o.take.u + (o.take.unrestricted ? 'u' : '')); if (src && src !== c) ex.gx_take(c.h, src.h); } // (start from another spin state's last result)
+  if (o.part) { const src = GX.calcs.get(base + '0'); if (src && src !== c && ex.gx_part(c.h, src.h, o.part) !== 0) throw new Error('g-xTB: ' + gxErrText()); } // (from the paired state with its top two electrons parted)
   if (o.vext) new Float64Array(GX.mem.buffer, p.v, n).set(o.vext);
-  const flags = (o.grad ? 1 : 0) | 2 | (o.measure ? 4 : 0) | (o.cold ? 8 : 0);
+  if (o.seed) new Float64Array(GX.mem.buffer, p.s, n).set(o.seed);
+  const flags = (o.grad ? 1 : 0) | 2 | (o.measure ? 4 : 0) | (o.cold ? 8 : 0) | (o.pair ? 16 : 0);
   let st;
-  try { st = ex.gx_sp(c.h, p.x, o.vext ? p.v : 0, flags, p.g, p.q, p.b, p.o); }
+  try { st = ex.gx_sp(c.h, p.x, o.vext ? p.v : 0, o.seed ? p.s : 0, flags, p.g, p.q, p.b, p.m, p.t, p.o); }
   catch (e) { GX.traps++; GX.lastErr = String(e && e.message || e); try { gxInstantiate(GX.module); } catch (e2) { GX.on = false; GX.note = 'module: ' + (e2.message || e2); } throw e; } // (a trap leaves the module's memory half written: a fresh instance, every calculator gone)
   GX.calls++;
-  if (st === 1) { GX.fails++; GX.lastErr = gxErrText(); return { converged: false, iterations: GX.MAXIT, E: NaN, Eext: 0, g: null, q: null, bonds: null, nao: 0 }; }
+  if (st === 1) { GX.fails++; GX.lastErr = gxErrText(); return { converged: false, iterations: GX.MAXIT, E: NaN, Eext: 0, g: null, q: null, bonds: null, nao: 0, mag: null, tr: null, fr: null, u }; }
   if (st !== 0) throw new Error('g-xTB: ' + gxErrText());
-  const buf = GX.mem.buffer, out = new Float64Array(buf, p.o, 4), q = Array.from(new Float64Array(buf, p.q, n)), bonds = Float64Array.from(new Float64Array(buf, p.b, n * n));
+  const buf = GX.mem.buffer, out = new Float64Array(buf, p.o, 8), q = Array.from(new Float64Array(buf, p.q, n)), mag = Array.from(new Float64Array(buf, p.m, n)), tr = o.pair ? Array.from(new Float64Array(buf, p.t, n)) : null, bonds = Float64Array.from(new Float64Array(buf, p.b, n * n));
   let g = null; if (o.grad) { const G = new Float64Array(buf, p.g, 3 * n), k = EH / B; g = new Array(n); for (let i = 0; i < n; i++) g[i] = [G[3 * i] * k, G[3 * i + 1] * k, G[3 * i + 2] * k]; }
-  return { E: out[0] * EH, Eext: out[1] * EH, g, q, bonds, converged: true, iterations: out[2], nao: out[3] };
+  return { E: out[0] * EH, Eext: out[1] * EH, g, q, bonds, converged: true, iterations: out[2], nao: out[3], mag, tr, fr: [out[4] * EH, out[5] * EH, out[6] * EH, out[7] * EH], u };
 };
 /* The free atom: the lowest of the unpaired-electron counts its shell allows (Hund's rule found, not assumed). */
 GX.atomE = function (Z) {

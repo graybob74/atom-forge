@@ -123,6 +123,10 @@ pub struct Setup {
     /// gradient at fixed v is the energy's exact slope. `None`: no outside potential (nothing
     /// changes). // (Atom Forge: an outside potential per atom, see gx/README.md)
     pub vext: Option<Vec<f64>>,
+    /// A magnetization per atom (alpha minus beta electrons) that a fresh start of a two-channel
+    /// SCF begins from, shared among the atom's shells as its reference occupations; `None`: none.
+    /// With equal numbers of alpha and beta electrons it is what lets the two channels differ. // (Atom Forge: spins the game chooses, see gx/README.md)
+    pub seed_mag: Option<Vec<f64>>,
 }
 
 /// Energy terms of one density (Eh), named after the program's containers.
@@ -306,6 +310,7 @@ impl Setup {
             disp,
             exch,
             vext: None,
+            seed_mag: None,
             e_incr,
             e_atm,
             e_rep,
@@ -489,7 +494,15 @@ impl Setup {
             qa,
             dip: vec![[0.0; 3]; nat],
             qp: vec![[0.0; 6]; nat],
-            mag: if self.nspin == 2 { Some(vec![0.0; self.shells.len()]) } else { None },
+            mag: if self.nspin == 2 {
+                Some(match &self.seed_mag {
+                    // (Atom Forge: spins the game chooses, see gx/README.md)
+                    Some(m) => self.shells.iter().enumerate().map(|(k, &(iat, _, _))| self.ref_occ[k] / n0[iat] * m[iat]).collect(),
+                    None => vec![0.0; self.shells.len()],
+                })
+            } else {
+                None
+            },
         }
     }
 
@@ -804,7 +817,8 @@ impl Setup {
     /// an error if its dimensions do not fit the molecule.
     pub fn restart_state(&self, start: &State) -> Result<State> {
         let (n, nsh, nat) = (self.nao, self.shells.len(), self.mol.nat());
-        let fits = start.p.len() == self.nspin
+        // (Atom Forge: spins the game chooses, see gx/README.md)
+        let fits = (start.p.len() == self.nspin || (start.p.len() == 1 && self.nspin == 2) || (start.p.len() == 2 && self.nspin == 1))
             && start.p.iter().all(|p| p.len() == n * n)
             && start.q.len() == nsh
             && start.dip.len() == nat
@@ -815,8 +829,28 @@ impl Setup {
         }
         let mut st = start.clone();
         st.qa = self.isotropic.atom_charges(&st.q);
+        // (Atom Forge: spins the game chooses, see gx/README.md)
+        // a start with the other number of channels: one total density is two equal halves, two
+        // channels are their sum
+        if self.nspin == 2 && st.p.len() == 1 {
+            let half: Vec<f64> = st.p[0].iter().map(|x| 0.5 * x).collect();
+            st.p = vec![half.clone(), half];
+        } else if self.nspin == 1 && st.p.len() == 2 {
+            let sum: Vec<f64> = st.p[0].iter().zip(&st.p[1]).map(|(a, b)| a + b).collect();
+            st.p = vec![sum];
+        }
         if self.nspin == 2 && st.mag.is_none() {
             st.mag = Some(vec![0.0; nsh]);
+        }
+        // the seed nudges a start from a state too
+        if let (2, Some(seed), Some(mag)) = (self.nspin, &self.seed_mag, st.mag.as_mut()) {
+            let mut n0 = vec![0.0; nat];
+            for (k, &(iat, _, _)) in self.shells.iter().enumerate() {
+                n0[iat] += self.ref_occ[k];
+            }
+            for (k, &(iat, _, _)) in self.shells.iter().enumerate() {
+                mag[k] += self.ref_occ[k] / n0[iat] * seed[iat];
+            }
         }
         if self.nspin == 1 {
             st.mag = None;
