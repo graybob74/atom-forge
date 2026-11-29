@@ -29843,6 +29843,11 @@ function massOf(it) { return it.t === 'x' ? (it.m || XP[it.sp].m) : it.t === 'A'
 function conjItem(it) {
   return it.t === 'x' ? { t: 'x', sp: XP[it.sp].cc } : it.t === 'A' ? { t: 'A', Z: it.Z, N: it.N, anti: !it.anti } : it.t === 'e' ? { t: 'e', q: -it.q } : it.t === 'v' ? { t: 'v', anti: !it.anti } : it;
 }
+/* (1.39.6, item 124) Antimatter's mirror: while _CC is set (the absorption of a π⁺ or K⁺ by an antinucleus, run as the
+   matter one, π⁻ or K⁻ on a nucleus), every item made is its antiparticle (ccFull keeps what else it carries: electrons
+   kept, a mass), and the event's caption is written for the antimatter. */
+let _CC = null;
+function ccFull(it) { if (!it || typeof it !== 'object') return it; const c = conjItem(it); if (c.t === 'x' && !XP[c.sp]) return it; return Object.assign({}, it, c); }
 function labelOf(it) {
   if (it.t === 'x') return XP[it.sp].lab;
   if (it.t === 'e') return it.q < 0 ? 'e⁻' : 'e⁺';
@@ -30085,7 +30090,7 @@ function kStop(o, tgIn) { // (tgIn: as hStop, 1.27)
   items.push(item(pi)); moms.push(vp);
   if (hy !== 'Lam') { const k = kSigma(hy, vL, Zr, Nr, mres, Pres, items, moms); how = k.how; if (k.conv) ({ Zr, Nr, mres, Pres } = k); vL = k.vL; } // (the Σ turned into a Λ on a second nucleon, or leaving: vL null)
   let hyp = false;
-  if (vL && Zr + Nr >= 2) hyp = hypCatch(Zr, Nr, mres, Pres, vL, 0, 0, items, moms);
+  if (vL && Zr + Nr >= 2 && !_CC) hyp = hypCatch(Zr, Nr, mres, Pres, vL, 0, 0, items, moms); // (antimatter's mirror: no antihypernucleus made here, 1.39.6)
   if (!hyp) { if (vL) { items.push(item('Lam')); moms.push(vL); } if (Zr + Nr) residualInto(Zr, Nr, mres, Pres, false, items, moms); }
   const e0 = moms.length;
   for (let i = 0; i < tg.ne; i++) { items.push(item('e-')); moms.push(randDir4(PHYS.MEC2, 5 / MEV)); }
@@ -30415,6 +30420,35 @@ function muoniumForm(o) {
   return true;
 }
 
+/* (1.39.6, item 123; the owner, a picture of an electron sitting beside a μ⁺: "electrons … don't attract") A μ⁺ in
+   flight is an unstable particle flying straight: nothing pulls on it, nor it on anything. Slowed below MU_STORE (after
+   its chance to take an electron from an atom it passes, muoniumForm), it becomes a bare μ⁺ among the atoms (the store's
+   muon, p.mu, as a muonium atom that lost its electron: muonium as hydrogen, Realistic particles), so Coulomb's law acts
+   between it and every charge, in the books as any pair's, an electron falls in to make muonium, it bonds and reacts
+   as muonium does, and its muon decays on the nuclear clock (muoniumTick). Moved first to a clear spot (muClear); the
+   event closes as any (exoEvent, no caption): the potential energy where it lands, if it is less, goes to it or to a
+   photon. Its spin (μSR) goes with it. */
+const MU_STORE = 100; // (eV)
+function muToStore(o) {
+  if (!RP.mu || o.dead || o.xb || o.sp !== 'mu+' || !(o.KE < MU_STORE) || W.parts.length >= MAX_PARTS) return false;
+  if (RP.exo && stopTarget(o, (p) => p.dead || p.k !== NUC || p.Z < 1 || !p.anti || p.muB)) return false; // (in antimatter: left flying for an antiatom to catch, item 124)
+  muClear(o);
+  // (the books, measured: what the event's own closing does not see, the bare μ⁺'s potential energy with the charges
+  // around it, is paid from its motion, or, if that cannot pay it, the change is undone and it flies on as it was)
+  const books = () => totalEnergy().total - W.ledger.nuc + W.ledger.bath, L0 = Object.assign({}, W.ledger), nR = W.rays.length, nF = W.flights.length, b0 = books();
+  const made = exoEvent(o, [], [{ t: 'x', sp: 'Mu', ne: 0, m: MU_M }], [exoP4(o)], o.x, o.y, null, '', '', o.z || 0);
+  const p = made.ps[0];
+  if (!p) { o.dead = false; o.fate = undefined; Object.assign(W.ledger, L0); W.rays.length = nR; W.flights.length = nF; return false; }
+  const leak = books() - b0, K = keOf(p);
+  if (Math.abs(leak) > 1e-9) {
+    if (!(K - leak >= 0)) { kill(p); o.dead = false; o.fate = undefined; Object.assign(W.ledger, L0); W.rays.length = nR; W.flights.length = nF; return false; }
+    const v = Math.hypot(p.vx, p.vy, W.d3 ? p.vz : 0), [ux, uy, uz] = v > 0 ? [p.vx / v, p.vy / v, W.d3 ? p.vz / v : 0] : [o.ux, o.uy, o.uz || 0];
+    setMotion(p, K - leak, ux, uy, 0, 0, uz);
+  }
+  if (o.spin) p.spin = o.spin.slice();
+  o.fate = 'slowed among the atoms: a bare μ⁺';
+  return true;
+}
 /* The nearest spot to the muon at which a hydrogen-sized atom sits clear of every atom (85% of their contact distance,
    as separate() keeps fragments): the muon (an exo, with no potential energy in the books) is moved there before the
    muonium atom is made in its place. */
@@ -30725,9 +30759,9 @@ function muRates(Z, N) {
   if (Z <= R[0][0]) r = R[0][1]; else for (let i = 1; i < R.length; i++) if (Z <= R[i][0]) { const [z0, r0] = R[i - 1], [z1, r1] = R[i]; r = r0 + (r1 - r0) * (Z - z0) / (z1 - z0); break; }
   return [r * muGP(Z, Z + N), muHuff(Z) / XP['mu-'].tau];
 }
-for (const [k, N, lab] of [['muP', 0, 'μp'], ['muD', 1, 'μd'], ['muT', 2, 'μt']]) { // muonic hydrogen: neutral, decaying as its muon does
-  const tok = ['p', 'd', 't'][N], mN = nucMeV(1, N), Eb = 13.6057e-6 * (MU_M * mN / (MU_M + mN)) / 0.51099895; // (Bohr's 13.6 eV with the muon's reduced mass: 2.53 keV for μp)
-  XP[k] = { lab, m: nucMeV(1, N) + MU_M - Eb, Eb, q: 0, tau: 2.1970e-6, col: [150, 255, 230], cc: k, atom: true, N, dec: [[1, [tok, 'e-', 'nub', 'numu']]] };
+for (const [k, N, lab] of [['muP', 0, 'μp'], ['muD', 1, 'μd'], ['muT', 2, 'μt'], ['muPb', 0, 'μ⁺p̄'], ['muDb', 1, 'μ⁺d̄'], ['muTb', 2, 'μ⁺t̄']]) { // muonic hydrogen: neutral, decaying as its muon does; and antimatter's (1.39.6, item 124: a μ⁺ on an antiproton, antideuteron or antitriton)
+  const anti = k.endsWith('b'), tok = ['p', 'd', 't'][N] + (anti ? 'bar' : ''), mN = nucMeV(1, N), Eb = 13.6057e-6 * (MU_M * mN / (MU_M + mN)) / 0.51099895; // (Bohr's 13.6 eV with the muon's reduced mass: 2.53 keV for μp)
+  XP[k] = { lab, m: nucMeV(1, N) + MU_M - Eb, Eb, q: 0, tau: 2.1970e-6, col: anti ? [215, 170, 255] : [150, 255, 230], cc: anti ? k.slice(0, -1) : k + 'b', atom: true, anti, N, dec: [[1, anti ? [tok, 'e+', 'nu', 'numub'] : [tok, 'e-', 'nub', 'numu']]] };
 }
 XP.muHe = { lab: '(μα)⁺', m: nucMeV(2, 2) + MU_M - MU_EB(2), q: 1, tau: 2.1970e-6, col: [255, 225, 150], cc: 'muHe', stuck: true, dec: [[1, ['a', 'e-', 'nub', 'numu']]] };
 /* Ionization along a charged exo's step (x0, y0) → its position now; it loses the energy given away. */
@@ -31052,6 +31086,7 @@ function monoStep(o, x0, y0, z0, h) {
    products' motion). The targets' electrons come out free (items 'e-' added by the caller). */
 let _exoEvItems = null; // (what the last exoEvent made: a collider's tally, 1.15)
 function exoEvent(o, tgs, items, moms, x, y, kind, text, sub, z = 0) { // (z: where in depth, 3-D, 1.25)
+  if (_CC && kind) { text = `${_CC.lab} + ${_CC.el} → ${summarize(items.map(ccFull).filter(it => it.t !== 'e'))}`; sub = `absorbed by the antinucleus: the mirror image (every particle its antiparticle) of a ${_CC.what} absorbed by a nucleus`; o.fate = `absorbed by ${_CC.el}`; } // (1.39.6)
   _exoEvItems = items;
   const S = nucBegin(tgs), gh = tgs.map(ghostOf);
   for (const t of tgs) kill(t);
@@ -31135,12 +31170,12 @@ function muAtomTick(o, clock) {
    for μp, 0.016 Å for μd, used in the ultra-realistic mode; in normal play the reach is R_NN (0.35 Å), the reach of every
    neutral projectile meeting a nucleus here (neutrons, nucReach), 51 and 22 times the true one. Isotropic in the centre
    of mass (s-wave, as below about 1 eV), momentum and kinetic energy exactly kept (non-relativistic: eV energies). */
-const MU_SCAT = { muP: 1.49e-20, muD: 8.0e-20, muT: 8.0e-20 }; // cm²
+const MU_SCAT = { muP: 1.49e-20, muD: 8.0e-20, muT: 8.0e-20, muPb: 1.49e-20, muDb: 8.0e-20, muTb: 8.0e-20 }; // cm² (antimatter's on antihydrogen alike, CPT, 1.39.6)
 function muScatReach(sp) { return W.ultra ? Math.sqrt(MU_SCAT[sp] * 1e16 / Math.PI) : R_NN; }
 function muAtomScatter(o, x0, y0, z0) {
   if (W.d3) return muAtomScatter3(o, x0, y0, z0);
   if (o.dead || (o.x === x0 && o.y === y0) || !MU_SCAT[o.sp]) return false;
-  const R = muScatReach(o.sp), hits = segTargets(x0, y0, o.x, o.y, Math.max(R, 0.4), (t) => t.k === NUC && (W.ultra ? t.Z === 1 : t.Z >= 1) && !t.anti && !t.mu && !t.rad); // (normal play: off any nucleus it passes, 1.28.1; ultra-realistic: hydrogen's, whose cross section is measured)
+  const R = muScatReach(o.sp), an = !!XP[o.sp].anti, hits = segTargets(x0, y0, o.x, o.y, Math.max(R, 0.4), (t) => t.k === NUC && (W.ultra ? t.Z === 1 : t.Z >= 1) && !!t.anti === an && !t.mu && !t.rad); // (normal play: off any nucleus it passes, 1.28.1; ultra-realistic: hydrogen's, whose cross section is measured)
   for (const [, tg, b] of hits) {
     if (tg.dead || b >= R) continue;
     if (o.hitId === tg.id) continue; // (one pass, one encounter)
@@ -31161,7 +31196,7 @@ function muAtomScatter(o, x0, y0, z0) {
 /* (3-D, 1.25) The same along a path in depth, isotropic on the sphere. */
 function muAtomScatter3(o, x0, y0, z0) {
   if (o.dead || (o.x === x0 && o.y === y0 && o.z === z0) || !MU_SCAT[o.sp]) return false;
-  const R = muScatReach(o.sp), hits = segTargets3(x0, y0, z0, o.x, o.y, o.z, Math.max(R, 0.4), (t) => t.k === NUC && (W.ultra ? t.Z === 1 : t.Z >= 1) && !t.anti && !t.mu && !t.rad); // (normal play: off any nucleus it passes, 1.28.1; ultra-realistic: hydrogen's, whose cross section is measured)
+  const R = muScatReach(o.sp), an = !!XP[o.sp].anti, hits = segTargets3(x0, y0, z0, o.x, o.y, o.z, Math.max(R, 0.4), (t) => t.k === NUC && (W.ultra ? t.Z === 1 : t.Z >= 1) && !!t.anti === an && !t.mu && !t.rad); // (normal play: off any nucleus it passes, 1.28.1; ultra-realistic: hydrogen's, whose cross section is measured)
   for (const [, tg, b] of hits) {
     if (tg.dead || b >= R) continue;
     if (o.hitId === tg.id) continue;
@@ -31256,27 +31291,28 @@ function muBoundTick(dt) {
     const x = p.x, y = p.y, z = p.z, el = speciesLabel(p), mm = B.m / MEV;
     const Z = p.Z, N = p.N, Ms = nucMeV(Z - 1, N + 1) + 8 + 12 * rnd(), Min = nucMeV(Z, N) + mm;
     const canCapture = !nuclideInfo(Z - 1, N + 1).unbound && Ms < Min;
+    const an = B.sp === 'mu+', mu = an ? 'μ⁺' : 'μ⁻'; // (an antiatom's μ⁺, 1.39.6 item 124: the mirror of all below)
     if (!canCapture || rnd() < ld / (lc + ld)) { // decay in orbit
-      const items = ['e-', 'nub', 'numu'].map(item), vs = B.zx ? xaMichel(mm) : phaseSpace(mm, items.map(massOf)); // (an exotic atom of the realistic-particle switch: the electron with the Michel spectrum, 1.27)
+      const items = (an ? ['e+', 'nu', 'numub'] : ['e-', 'nub', 'numu']).map(item), vs = B.zx ? xaMichel(mm) : phaseSpace(mm, items.map(massOf)); // (an exotic atom of the realistic-particle switch: the electron with the Michel spectrum, 1.27)
       const S = nucBegin([p]); p.muB = null; p.m = atomMass(p); p.im = 1 / p.m; // (the atom, the muon gone from its mass: its motion's ½m_μv² goes to the neutrinos, 1.26)
       if (B.zx) { refresh(p); enforceValence(p, null); relink([p]); } // (its electrons see the whole nuclear charge again, inside the event's books, 1.27)
       const made = spawnItems(items, vs, x, y, z);
       closeEvent(S, made, x, y, B.m, B.m); W.count.decay++;
-      log('nuc', `Decay in orbit: the muon in ${el} → e⁻ + ν̄ + ν`); nucEvent('decay', x, y, `μ⁻ in ${el} decays → e⁻ ν̄ ν`, [], '2.2 µs mean life', undefined, z);
+      log('nuc', `Decay in orbit: the muon in ${el} → ${an ? 'e⁺ + ν + ν̄' : 'e⁻ + ν̄ + ν'}`); nucEvent('decay', x, y, `${mu} in ${el} decays → ${an ? 'e⁺ ν ν̄' : 'e⁻ ν̄ ν'}`, [], '2.2 µs mean life', undefined, z);
       continue;
     }
     // nuclear capture: μ⁻ + p → n + ν; the nucleus, one charge down and hot, cools
-    const v = twoBody(Min, Ms, 0, ...rdir()), items = [item('numu')], moms = [v[1]];
-    compoundDecay(Z - 1, N + 1, Ms, v[0], false, items, moms, 0);
+    const v = twoBody(Min, Ms, 0, ...rdir()), items = [item(an ? 'numub' : 'numu')], moms = [v[1]];
+    compoundDecay(Z - 1, N + 1, Ms, v[0], an, items, moms, 0);
     const ne = p.ne, S = nucBegin([p]), gh = [ghostOf(p)];
     p.muB = null; kill(p);
     const made = spawnItems(items, moms, x, y, z);
     let left = ne; for (const q of made.ps.filter(q => q.k === NUC && q.Z > 0).sort((a, b) => b.Z - a.Z)) { if (left <= 0) break; const k = Math.min(left, q.Z); q.ne = k; left -= k; refresh(q); }
-    for (let k = 0; k < left && W.parts.length < MAX_PARTS; k++) { const u = rdir(), ex = u[0], ey = u[1], ez = u[2] || 0; const e = addLepton(ELEC, x + 0.3 * ex, y + 0.3 * ey, 0, 0, z + 0.3 * ez); setMotion(e, 2 + 5 * rnd(), ex, ey, 0, 0, ez); made.ps.push(e); } // (ez: 3-D, 1.25)
+    for (let k = 0; k < left && W.parts.length < MAX_PARTS; k++) { const u = rdir(), ex = u[0], ey = u[1], ez = u[2] || 0; const e = addLepton(an ? POS : ELEC, x + 0.3 * ex, y + 0.3 * ey, 0, 0, z + 0.3 * ez); setMotion(e, 2 + 5 * rnd(), ex, ey, 0, 0, ez); made.ps.push(e); } // (ez: 3-D, 1.25)
     closeEvent(S, made, x, y, B.m, B.m);
-    const txt = `μ⁻ + ${el} → ${summarize(items)}`;
-    nucEvent('capture', x, y, `Muon capture: ${txt}`, gh, `μ⁻ + p → n + ν inside the nucleus`, undefined, z); log('nuc', `Muon capture by the nucleus: ${txt}`);
-    tally(items, ['μ⁻', el], txt);
+    const txt = `${mu} + ${el} → ${summarize(items)}`;
+    nucEvent('capture', x, y, `Muon capture: ${txt}`, gh, an ? 'μ⁺ + p̄ → n̄ + ν̄ inside the antinucleus' : `μ⁻ + p → n + ν inside the nucleus`, undefined, z); log('nuc', `Muon capture by the ${an ? 'antinucleus' : 'nucleus'}: ${txt}`);
+    tally(items, [mu, el], txt);
   }
 }
 
@@ -31307,9 +31343,12 @@ function muBoundTick(dt) {
    The atom is an ordinary atom of the store with p.muB (as since 0.51), so Select, Erase, Inspect, copy, saves and undo
    take it; muB carries what it is (sp), its orbit (n), the lines given off and the Auger electrons. */
 const RP = { exo: false }; // (the realistic-particle switches, set from Settings: ui.js applySettings)
-const XA_SPS = new Set(['mu-', 'pi-', 'K-']), XA_CAP = 30, XA_R = 1.5, XA_AUG = 1e12, XA_QMAX = 2, XA_ME = 0.51099895;
+const XA_SPS = new Set(['mu-', 'pi-', 'K-', 'mu+', 'pi+', 'K+']), XA_CAP = 30, XA_R = 1.5, XA_AUG = 1e12, XA_QMAX = 2, XA_ME = 0.51099895;
 const xaMass = (sp) => (sp === 'pbar' ? PHYS.MP * PHYS.AMU_MEV : XP[sp].m);
-const XA_NAME = { 'mu-': 'Muonic', 'pi-': 'Pionic', 'K-': 'Kaonic', pbar: 'Antiprotonic' }, XA_LAB = { 'mu-': 'μ⁻', 'pi-': 'π⁻', 'K-': 'K⁻', pbar: 'p̄' };
+const XA_NAME = { 'mu-': 'Muonic', 'pi-': 'Pionic', 'K-': 'Kaonic', pbar: 'Antiprotonic', 'mu+': 'Antimuonic', 'pi+': 'Pionic', 'K+': 'Kaonic' }, XA_LAB = { 'mu-': 'μ⁻', 'pi-': 'π⁻', 'K-': 'K⁻', pbar: 'p̄', 'mu+': 'μ⁺', 'pi+': 'π⁺', 'K+': 'K⁺' };
+/* (1.39.6, item 124) A μ⁺, π⁺ or K⁺ slowed in antimatter is caught by an antiatom as its antiparticle is by an atom (CPT:
+   the same levels, cascade and rates): XA_CC names the matter particle whose tables it takes. */
+const XA_CC = { 'mu+': 'mu-', 'pi+': 'pi-', 'K+': 'K-' }, xaSq = (sp) => XA_CC[sp] || sp;
 function xaMred(sp, Z, N) { const m = xaMass(sp), M = nucMeV(Z, N); return m * M / (m + M); }
 function xaBohr(sp, Z, N, n) { return PHYS.RY * (xaMred(sp, Z, N) / XA_ME) * Z * Z / (n * n); } // (eV)
 /* Muonic 2p → 1s lines measured (keV; the 2p fine-structure pair at its 2 : 1 mean, lead 5,962.8 and 5,778.1): C, O, Al,
@@ -31333,7 +31372,7 @@ const XA_NABS = { 'mu-': () => 1, 'pi-': (Z) => (Z <= 11 ? 1 : Z <= 35 ? 2 : Z <
 /* The atom that catches a slow negative particle: one within XA_R, by Z (Fermi–Teller), in a fixed order. */
 function xaTarget(o) {
   const c = []; let wsum = 0;
-  const skip = (p) => p.dead || p.k !== NUC || p.Z < 1 || p.anti || p.muB || p.mu || p.rad;
+  const an = !!XA_CC[o.sp], skip = (p) => p.dead || p.k !== NUC || p.Z < 1 || !!p.anti !== an || p.muB || p.mu || p.rad; // (a positive one: antiatoms only, 1.39.6)
   const take = (p, r2) => { if (skip(p) || !(r2 < XA_R * XA_R)) return; c.push(p); wsum += xaW(p); };
   if (W.d3) nearby(o.x, o.y, XA_R, (p, dx, dy, r2) => take(p, r2), o.z); else nearby(o.x, o.y, XA_R, (p) => take(p, (p.x - o.x) ** 2 + (p.y - o.y) ** 2));
   if (!c.length) return null;
@@ -31359,6 +31398,7 @@ function xaW(p) {
 }
 /* moveExos: a μ⁻, π⁻ or K⁻ with the switch on. Returns true if it was caught (or, a hadron whose atom formed, absorbed). */
 function xaStep(o) {
+  if (o.xaDone && XA_CC[o.sp]) { const tg = W.parts.find(p => p.id === o.xaDone && !p.dead); return tg ? xaAbsorbCC(o, tg) : false; } // (antimatter's: tried again on its antiatom, 1.39.6)
   if (o.xaDone) return o.sp === 'K-' ? kStop(o) : o.sp === 'pi-' ? hStop(o) : false; // (its atom made, its absorption failed once: tried again as before)
   if (!(o.KE < XA_CAP)) return false;
   const tg = xaTarget(o);
@@ -31405,14 +31445,22 @@ function xaClose(S, made, x, y, z, Ein, mIn, lines, recips) {
   for (const l of lines) { if (!(l.E > 0)) continue; const u = rdir(); if (W.d3) emitPhoton(x, y, l.E, u[0], u[1], { z, uz: u[2] }); else emitPhoton(x, y, l.E, u[0], u[1]); }
 }
 const xaLines = (L, k = 3) => L.filter(l => l.a > 0 && !l.rest).sort((a, b) => b.E - a.E).slice(0, k).map(l => `${fmtE(l.E)} (${l.a}→${l.b})`).join(', ');
-/* A slow μ⁻, π⁻ or K⁻ caught by tg. */
+/* A π⁺ or K⁺ absorbed by the antinucleus tg (1.39.6, item 124): the matter absorption (hStop, kStop) run as a π⁻ or K⁻ on a
+   nucleus, with every particle made its antiparticle (_CC: spawnItems, exoEvent's caption). */
+function xaAbsorbCC(o, tg) {
+  const sp = o.sp, sq = xaSq(sp);
+  if (sq === sp) return sq === 'K-' ? kStop(o, tg) : hStop(o, tg);
+  _CC = { el: speciesLabel(tg), lab: o.lab, what: sq === 'K-' ? 'K⁻' : 'π⁻' }; o.sp = sq;
+  try { return sq === 'K-' ? kStop(o, tg) : hStop(o, tg); } finally { _CC = null; o.sp = sp; }
+}
+/* A slow μ⁻, π⁻ or K⁻ caught by tg; or (1.39.6) a μ⁺, π⁺ or K⁺ by an antiatom, the same with the levels of its mirror sq. */
 function xaCatch(o, tg) {
-  const sp = o.sp, Z = tg.Z, N = tg.N, x = tg.x, y = tg.y, z = tg.z, el = speciesLabel(tg);
-  if (sp === 'mu-' && Z === 1 && N <= 2) return xaCatchH(o, tg);
-  const n0 = xaN0(sp, Z, N), n1 = XA_NABS[sp](Z), B1 = xaLevel(sp, Z, N, n1), K0 = o.KE;
+  const sp = o.sp, sq = xaSq(sp), Z = tg.Z, N = tg.N, x = tg.x, y = tg.y, z = tg.z, el = speciesLabel(tg);
+  if (sq === 'mu-' && Z === 1 && N <= 2) return xaCatchH(o, tg);
+  const n0 = xaN0(sq, Z, N), n1 = XA_NABS[sq](Z), B1 = xaLevel(sq, Z, N, n1), K0 = o.KE;
   const S = nucBegin([tg]);
   let R = 0;
-  if (sp === 'mu-') { // (the muon stays: the atom's mass holds it, its electrons see Z − 1)
+  if (sq === 'mu-') { // (the muon stays: the atom's mass holds it, its electrons see Z − 1; an antiatom's μ⁺ alike, its positrons)
     o.dead = true; o.fate = `caught by ${el}: a muonic atom`;
     const I0 = internalE(tg);
     tg.muB = { m: MU_M * MEV - B1, Eb: B1, sp, n: 1, zx: 1, n0 }; tg.m = atomMass(tg); tg.im = 1 / tg.m;
@@ -31421,22 +31469,22 @@ function xaCatch(o, tg) {
     (W.muBound || (W.muBound = [])).push(tg);
   }
   const made = { ps: [], xs: [], rays: [], lost: 0 };
-  const cas = xaCascade(tg, sp, Z, N, n0, n1, K0, made.ps, false, R);
+  const cas = xaCascade(tg, sq, Z, N, n0, n1, K0, made.ps, false, R);
   xaClose(S, made, x, y, z, K0 + B1, B1, cas.lines, made.ps);
   W.count.xatom = (W.count.xatom || 0) + 1;
   const name = XA_NAME[sp], sub = `cascade n = ${n0} → ${n1}: X-rays ${xaLines(cas.lines) || 'none'}${cas.aug ? `; ${cas.aug} Auger electron${cas.aug > 1 ? 's' : ''}` : ''}`;
   nucEvent('capture', x, y, `${name} atom: ${XA_LAB[sp]} caught by ${el}`, [], sub, undefined, z);
   log('nuc', `${name} atom: ${XA_LAB[sp]} caught by ${el} into orbit n = ${n0}; ${sub}`);
-  if (sp === 'mu-') { tg.muB.lines = cas.lines.filter(l => l.a > 0 && !l.rest).map(l => [+l.E.toPrecision(6), l.a, l.b]); tg.muB.aug = cas.aug; return true; }
+  if (sq === 'mu-') { tg.muB.lines = cas.lines.filter(l => l.a > 0 && !l.rest).map(l => [+l.E.toPrecision(6), l.a, l.b]); tg.muB.aug = cas.aug; return true; }
   // a pion or kaon: absorbed by the nucleus from orbit n1, its binding there already given off (its mass is less by it)
   o.KE = 0; o.m -= B1 / MEV; exoSpeed(o); o.xaDone = tg.id; o.x = x; o.y = y; if (W.d3) o.z = z;
-  if (!(sp === 'K-' ? kStop(o, tg) : hStop(o, tg))) return true; // (no consistent outcome this time: it waits, at rest, and is tried again)
+  if (!xaAbsorbCC(o, tg)) return true; // (no consistent outcome this time: it waits, at rest, and is tried again)
   return true;
 }
 /* A μ⁻ caught by hydrogen: muonic hydrogen (μp, μd, μt; W.exo as before), its cascade's lines given off (the atom's one
    electron leaves at the capture, so the rest is X-rays: 2p → 1s 1.898 keV for μp). */
 function xaCatchH(o, tg) {
-  const sp = ['muP', 'muD', 'muT'][tg.N], N = tg.N, x = tg.x, y = tg.y, z = tg.z, el = speciesLabel(tg), n0 = xaN0('mu-', 1, N), kT = PHYS.KB * Math.max(W.T, 20);
+  const an = !!tg.anti, sp = (an ? ['muPb', 'muDb', 'muTb'] : ['muP', 'muD', 'muT'])[tg.N], N = tg.N, x = tg.x, y = tg.y, z = tg.z, el = speciesLabel(tg), n0 = xaN0('mu-', 1, N), kT = PHYS.KB * Math.max(W.T, 20);
   const S = nucBegin([tg]), es = [];
   const cas = xaCascade(tg, 'mu-', 1, N, n0, 1, o.KE, es);
   kill(tg); o.dead = true; o.fate = `caught by ${el}: ${XP[sp].lab}`;
@@ -31446,8 +31494,9 @@ function xaCatchH(o, tg) {
   xaClose(S, made, x, y, z, o.KE + o.m * MEV, o.m * MEV, cas.lines, es.length ? es : made.xs.length ? [] : made.ps);
   W.count.xatom = (W.count.xatom || 0) + 1;
   const sub = `cascade n = ${n0} → 1: X-rays ${xaLines(cas.lines)}`;
-  nucEvent('capture', x, y, `Muonic atom: μ⁻ caught by ${el} → ${XP[sp].lab}`, [], sub, undefined, z);
-  log('nuc', `Muonic atom: μ⁻ caught by ${el} → ${XP[sp].lab}; ${sub}`);
+  const mu = an ? 'μ⁺' : 'μ⁻', nm = an ? 'Antimuonic antiatom' : 'Muonic atom';
+  nucEvent('capture', x, y, `${nm}: ${mu} caught by ${el} → ${XP[sp].lab}`, [], sub, undefined, z);
+  log('nuc', `${nm}: ${mu} caught by ${el} → ${XP[sp].lab}; ${sub}`);
   return true;
 }
 /* Muonic hydrogen next to a heavier atom (within 2.5 Å, as muAtomTick takes a neighbour in liquid hydrogen): its muon moves
@@ -32231,6 +32280,7 @@ const MAX_EXO = 1500;
    middle of its loop, would move the particles under it.) */
 function itemQ(it) { return it.t === 'x' ? (XP[it.sp] ? XP[it.sp].q : 0) : it.t === 'e' ? it.q : it.t === 'A' ? (it.anti ? -1 : 1) * (it.Z - (it.ne || 0)) : 0; }
 function spawnItems(items, moms, x, y, z = 0) {
+  if (_CC) items = items.map(ccFull); // (antimatter's mirror, 1.39.6)
   if (W.d3) return spawnItems3(items, moms, x, y, z); // (3-D: four-momenta with pz, at the depth z, 1.25)
   const made = { ps: [], xs: [], rays: [], lost: 0 };
   for (let i = 0; i < items.length; i++) {
@@ -32241,7 +32291,7 @@ function spawnItems(items, moms, x, y, z = 0) {
     if (it.t === 'g' || it.t === 'v') { if (it.t === 'g') pairAdd(_evTag, 'g', P); made.rays.push([it, P[0] * MEV, ux, uy]); continue; }
     if (it.t === 'x' ? W.exo.length >= MAX_EXO : W.parts.length >= MAX_PARTS) { made.lost += P[0] * MEV; chargeTo(itemQ(it), 'qOut'); continue; } // (no room: carried off, as if it had left, and its charge with it, 1.27 bug 15)
     if (it.Z > Z_MAX) { made.lost += P[0] * MEV; chargeTo(itemQ(it), 'qOut'); continue; } // (a last guard: nothing past the last element is made)
-    if (it.t === 'x' && it.sp === 'Mu') { const q = addMuonium(ox, oy, K, ux, uy); made.ps.push(q); continue; } // (1.12: muonium is an atom, in MD)
+    if (it.t === 'x' && it.sp === 'Mu') { const q = addMuonium(ox, oy, K, ux, uy, it.ne === undefined ? 1 : it.ne); made.ps.push(q); continue; } // (1.12: muonium is an atom, in MD; ne 0: a bare μ⁺, 1.39.6)
     if (it.t === 'x') { const o = addExo(it.sp, ox, oy, K, ux, uy, it.m); if (it.ewAx) o.ewAx = it.ewAx; made.xs.push(o); pairNote(o); continue; } // (ewAx: a W's spin axis, a Z's beam axis, for its decay's angles, 1.27)
     if (it.t === 'e') pairAdd(_evTag, it.q < 0 ? 'e-' : 'e+', P); // (1.39.3 item 116)
     const q = it.t === 'e' ? addLepton(it.q < 0 ? ELEC : POS, ox, oy) : addNuc(it.Z, it.N, it.ne || 0, ox, oy, 0, 0, it.anti); // (ne: electrons it keeps, keepElectrons)
@@ -32419,11 +32469,12 @@ function moveExos(dt, id0) {
     if (H_STOP.has(o.sp) && o.KE < MU_STOP && hStop(o)) continue;
     }
     if (o.sp === 'mu+' && o.KE < MU_STOP && !o.muTried && muoniumForm(o)) continue;
+    if (o.sp === 'mu+' && o.KE < MU_STORE && muToStore(o)) continue; // (slow: a bare μ⁺ among the atoms, pulled by every charge, 1.39.6 item 123)
     if (d.strong === undefined) d.strong = strongExo(o.sp);
     if (d.strong && !(xa && o.KE < MU_STOP) && exoHits(o, x0, y0)) continue; // (slowing on below 2 keV to its capture, 1.27: no nuclear hits at the enlarged reach, 0.35 Å, which would end most pions and kaons on the way; at the nucleus's true size a slow one meets a nucleus in flight about once in 10⁹)
     if (d.atom) muAtomScatter(o, x0, y0);
-    if (d.atom && clock > 0) muAtomTick(o, clock);
-    if (RP.exo && d.atom && !o.dead && clock > 0) xaTransfer(o, clock); // (its muon to a heavier atom beside it, 1.27)
+    if (d.atom && !d.anti && clock > 0) muAtomTick(o, clock);
+    if (RP.exo && d.atom && !d.anti && !o.dead && clock > 0) xaTransfer(o, clock); // (its muon to a heavier atom beside it, 1.27)
   }
   if (W.step % 8 === 0 || W.exo.length > MAX_EXO) { let j = 0; for (const o of W.exo) if (!o.dead) W.exo[j++] = o; W.exo.length = j; }
   return nXb;
@@ -32482,7 +32533,7 @@ function spawnItems3(items, moms, x, y, z) {
     if (it.t === 'x' ? W.exo.length >= MAX_EXO : W.parts.length >= MAX_PARTS) { made.lost += P[0] * MEV; chargeTo(itemQ(it), 'qOut'); continue; } // (and its charge, 1.27 bug 15)
     if (it.Z > Z_MAX) { made.lost += P[0] * MEV; chargeTo(itemQ(it), 'qOut'); continue; }
     // (antinucleons and antinuclei: made here in depth since 1.29 item 57, antimatter now being in 3-D; they left the books as escaped energy before)
-    if (it.t === 'x' && it.sp === 'Mu') { const q = addMuonium(ox, oy, K, ux, uy, 1, oz, uz); made.ps.push(q); continue; } // (muonium: an atom in MD, in depth, 1.25)
+    if (it.t === 'x' && it.sp === 'Mu') { const q = addMuonium(ox, oy, K, ux, uy, it.ne === undefined ? 1 : it.ne, oz, uz); made.ps.push(q); continue; } // (muonium: an atom in MD, in depth, 1.25; ne 0: a bare μ⁺, 1.39.6)
     if (it.t === 'x') { const o = addExo(it.sp, ox, oy, K, ux, uy, it.m, oz, uz); if (it.ewAx) o.ewAx = it.ewAx; made.xs.push(o); pairNote(o); continue; }
     if (it.t === 'e') pairAdd(_evTag, it.q < 0 ? 'e-' : 'e+', P); // (1.39.3 item 116)
     const q = it.t === 'e' ? addLepton(it.q < 0 ? ELEC : POS, ox, oy, 0, 0, oz) : addNuc(it.Z, it.N, it.ne || 0, ox, oy, 0, 0, it.anti, oz);
@@ -32676,11 +32727,12 @@ function moveExos3(dt, id0) {
     if (H_STOP.has(o.sp) && o.KE < MU_STOP && hStop(o)) continue;
     }
     if (o.sp === 'mu+' && o.KE < MU_STOP && !o.muTried && muoniumForm(o)) continue;
+    if (o.sp === 'mu+' && o.KE < MU_STORE && muToStore(o)) continue; // (slow: a bare μ⁺ among the atoms, pulled by every charge, 1.39.6 item 123)
     if (d.strong === undefined) d.strong = strongExo(o.sp);
     if (d.strong && !(xa && o.KE < MU_STOP) && exoHits3(o, x0, y0, z0)) continue; // (1.27: as in the flat game)
     if (d.atom) muAtomScatter3(o, x0, y0, z0);
-    if (d.atom && clock > 0 && muAtomTick(o, clock)) continue;
-    if (RP.exo && d.atom && !o.dead && clock > 0 && xaTransfer(o, clock)) continue; // (1.27)
+    if (d.atom && !d.anti && clock > 0 && muAtomTick(o, clock)) continue;
+    if (RP.exo && d.atom && !d.anti && !o.dead && clock > 0 && xaTransfer(o, clock)) continue; // (1.27)
     if (!o.stop && o.KE < MU_STOP && o.q && !xa) { // (with the switch: it slows on to its capture, 1.27) // (slowed in matter to a couple of keV and not caught: at rest here, its last keV given to the atoms about it as heat)
       const near = segTargets3(o.x - 1, o.y, o.z, o.x + 1, o.y, o.z, 3, (t) => t.k === NUC && t.Z > 0 && !t.dead)[0];
       if (near) { dumpHeat(o.KE, near[1], near[1]); o.KE = 0; exoSpeed(o); o.stop = true; }
@@ -36824,7 +36876,7 @@ function exoAtomPic(ctx, o, x, y, c, hx, s) {
   const rb = clamp(0.18 * s, 3.2, 9);
   ctx.globalCompositeOperation = 'lighter'; if (!R.lite) drawSprite(glowSprite(c, Math.max(9, rb * 3)), x, y, 0.5); ctx.globalCompositeOperation = 'source-over';
   if (d.hyp) drawSprite(ballSprite(hx, rb), x, y);
-  else { const Z = d.stuck ? 2 : 1, N = d.stuck ? 2 : d.N | 0; drawSprite(nucleusSprite(Z, N, rb / rnUnit(Z + N), false), x, y); } // (its nucleus as itself, a red proton, a deuteron's or triton's nucleons; it was a ball in the atom's own green, 1.39.6)
+  else { const Z = d.stuck ? 2 : 1, N = d.stuck ? 2 : d.N | 0; drawSprite(nucleusSprite(Z, N, rb / rnUnit(Z + N), !!d.anti), x, y); } // (its nucleus as itself, a red proton, a deuteron's or triton's nucleons; it was a ball in the atom's own green, 1.39.6)
   if (d.hyp) { ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, rb + 1.5, 0, Math.PI * 2); ctx.stroke(); return rb + 4; }
   const R0 = rb + Math.max(2.5, 0.1 * s), th = W.at * 6 + o.id, mc = XP['mu-'].col;
   ctx.strokeStyle = rgba(mc, 0.5); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R0, 0, Math.PI * 2); ctx.stroke();
@@ -36886,7 +36938,7 @@ function exoInside(ctx, o, x, y, c, hx) {
   if (W.ultra && b < 2) return 0;
   if (d.hyp || d.atom || d.stuck) {
     const Z = d.hyp ? d.Z : d.stuck ? 2 : 1, N = d.hyp ? d.N : d.stuck ? 2 : d.N | 0;
-    const nsp = nucleusSprite(Z, N, b, false);
+    const nsp = nucleusSprite(Z, N, b, !!d.anti); // (antimatter's μ⁺p̄: its antinucleus, 1.39.6)
     ctx.globalCompositeOperation = 'lighter';
     if (!R.lite) drawSprite(glowSprite(c, Math.max(7, nsp.rn * 3)), x, y, 0.4);
     ctx.globalCompositeOperation = 'source-over';

@@ -2224,6 +2224,30 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   muons"). A free electron grew with the zoom without limit (0.06 Å: 50 px at the closest zoom) while a muon stayed
   2.3 px. Both are points: a free charged lepton is now `lepR` (grows with the zoom up to 3.2 px), a muon or tau the
   same ×1.2, flat and 3-D. Check: f_139 `hypohad`.
+- **Slow μ⁺ pulled by the charges around it** (item 123; "build it", 2026-11-28). A μ⁺ in flight is an unstable
+  particle flying straight, felt by nothing and feeling nothing: an electron placed beside one sat there. Slowed below
+  100 eV (after its chance to take an electron from an atom it passes, muoniumForm), it now becomes a bare μ⁺ among the
+  atoms (`muToStore`: the store's muon, p.mu, as muonium that lost its electron, with Realistic particles → Muonium as
+  hydrogen on), so Coulomb's law acts both ways in the books as any pair, a free electron falls in and makes muonium
+  (the 13.5 eV given off as light), it bonds and reacts as muonium, its muon decays on the nuclear clock and its μSR spin
+  goes on precessing (135.54 MHz/T, to 4·10⁻¹⁸ rad). The conversion is an event (exoEvent, no caption); its potential
+  energy where it lands, which the event's own closing does not see, is measured and paid from its motion, or the
+  conversion is undone if that cannot pay. Measured: a μ⁺ and an electron placed 4 Å apart meet and make muonium in
+  0.57 fs (3-D 0.59), 10.0 eV leaving as light, books to 8·10⁻⁴ eV (as a proton's recombination). Beside antimatter it
+  stays in flight for an antiatom to catch (item 124). Not done: the other slow charged particles (μ⁻, π±, K±,
+  hyperons, (μα)⁺, strangelets) still fly straight; the negative ones are caught by atoms when slow as before. Checks:
+  f_139 `mustore`; f_rp2 `musr` follows the spin into the store.
+- **Antimatter's exotic atoms** (item 124). A μ⁺, π⁺ or K⁺ slowed in antimatter (Realistic particles → Exotic atoms on) is
+  caught by an antiatom as its antiparticle is by an atom: the same levels, cascade, X-rays and Auger particles (here
+  positrons), with the tables of its mirror (`XA_CC`). A μ⁺ on antihydrogen makes antimuonic antihydrogen (new species
+  μ⁺p̄, μ⁺d̄, μ⁺t̄, drawn with their antinuclei, bouncing off antinuclei as μp does off nuclei; no transfer or fusion for
+  them); on a heavier antiatom it stays bound, decays in orbit (e⁺ ν ν̄) or is captured (μ⁺ + p̄ → n̄ + ν̄), at the
+  matter rates. A π⁺ or K⁺ is absorbed: hStop and kStop run as the matter absorption with every particle made its
+  antiparticle (`_CC`, `ccFull`), e.g. π⁺ + p̄ → n̄ + π⁰, K⁺ + p̄ → Λ̄ + π⁰ or Σ̄π, a star on antioxygen (¹³C̄ + p̄ + 2n̄); no
+  antihypernucleus is made. Books and charge exact, nothing of matter made (flat: largest step 4·10⁻⁴ eV). Known, as
+  for matter's: in 3-D the step after a capture jumps by a few hundredths of an eV (μ⁻ on carbon 0.02–0.06, its mirror
+  up to 0.5): the Auger particles beside the ion. With Exotic atoms off, nothing changes in antimatter. Check: f_139
+  `antixa`.
 - **Bug fix: π-stacking in 3-D hung on H₂.** `ringType` asked a hydrogen's partner whether it was a ring carbon, and an
   H₂'s partner is the other hydrogen, which asked back: the stack overflowed (found turning Maximum realism on in 3-D
   with two H₂). It asks only a carbon now. Check: f_139 `ringh2`.
@@ -5382,12 +5406,12 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
    pull from an electron or ion beside it, nor they from it. A plan: below some energy (a few keV), a charged one acts
    and is acted on by Coulomb's law with the store's charges, its potential energy in totalEnergy, integrated with the
    step (as a heavy MD particle), going back to straight flight above it; then a slow μ⁺ and a free electron can meet and
-   recombine into muonium (muoniumForm has it taking an electron from an atom only). A physics change to the books;
-   waiting for the owner's answer.
+   recombine into muonium (muoniumForm has it taking an electron from an atom only). Built in 1.39.6 ("build it",
+   2026-11-28) for the μ⁺, the case shown; the others not.
 124. **Antimatter's exotic atoms** (the owner, 2026-11-28: "check if everything i described also happens with other
    negative (or positive in antimatter) particles"). Checked: a μ⁺, π⁺, K⁺ or proton slowing in antimatter is never
    caught by an antinucleus (XA_SPS holds μ⁻, π⁻, K⁻; xaTarget skips antiatoms), so there is no antimuonic antihydrogen
-   (μ⁺p̄) or antimuonic antiatom; the mirror of 1.27's exotic atoms, with the same rates (CPT). Waiting for the owner.
+   (μ⁺p̄) or antimuonic antiatom; the mirror of 1.27's exotic atoms, with the same rates (CPT). Built in 1.39.6.
 
 **Bug test (2026-11-08, the owner: "You are now a bug tester").** Every setup run 90 frames in the headless page with a
 save/load round trip and the Inspect cards; 24 rounds of random placing (12 particles of any kind) and firing (4 shots,

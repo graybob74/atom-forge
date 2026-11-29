@@ -179,7 +179,8 @@ PARTS.musr = async (page, check) => {
     const X = load('all', { seed: 5 }), W = X.W; fresh(X, d3); X.rpMuSet(true); W.decayOn = true; W.Bz = 0.01; W.warp = 1e3;
     const o = X.addExo('mu+', 0, 0, 0, 1, 0, undefined, 0, 0); let T = 0;
     for (let s = 0; s < 200; s++) { W.dt = 0.05; X.step(0.05); T += 0.05 * X.PHYS.TU_S * W.warp; }
-    r[d3 ? 'free3' : 'free'] = +(Math.abs(wrap(Math.atan2(o.spin[1], o.spin[0]) + 2 * Math.PI * 135.5388e6 * 0.01 * T))).toExponential(1);
+    const sm = (W.parts.find(p => !p.dead && p.mu) || o).spin; // (1.39.6 item 123: the μ⁺ at rest is a bare μ⁺ among the atoms now, its spin with it)
+    r[d3 ? 'free3' : 'free'] = +(Math.abs(wrap(Math.atan2(sm[1], sm[0]) + 2 * Math.PI * 135.5388e6 * 0.01 * T))).toExponential(1);
     const Y = load('all', { seed: 5 }); Y.RP.mu = true; Y.W.d3 = d3; const m = { k: Y.NUC, ne: 1, bonds: [], eSpin: 1 };
     r[d3 ? 'tri3' : 'tri'] = +(Y.muRate(m, 1e-4) / 1e6).toFixed(4); // (MHz at 1 G)
     let c = 0; const N = 12000; for (let i = 0; i < N; i++) { const v = Y.muSpinDecay([1, 0, 0]), p = Math.hypot(v[0][1], v[0][2], d3 ? v[0][3] : 0); c += v[0][1] / p; }

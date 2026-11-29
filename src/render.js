@@ -1175,7 +1175,7 @@ function exoAtomPic(ctx, o, x, y, c, hx, s) {
   const rb = clamp(0.18 * s, 3.2, 9);
   ctx.globalCompositeOperation = 'lighter'; if (!R.lite) drawSprite(glowSprite(c, Math.max(9, rb * 3)), x, y, 0.5); ctx.globalCompositeOperation = 'source-over';
   if (d.hyp) drawSprite(ballSprite(hx, rb), x, y);
-  else { const Z = d.stuck ? 2 : 1, N = d.stuck ? 2 : d.N | 0; drawSprite(nucleusSprite(Z, N, rb / rnUnit(Z + N), false), x, y); } // (its nucleus as itself, a red proton, a deuteron's or triton's nucleons; it was a ball in the atom's own green, 1.39.6)
+  else { const Z = d.stuck ? 2 : 1, N = d.stuck ? 2 : d.N | 0; drawSprite(nucleusSprite(Z, N, rb / rnUnit(Z + N), !!d.anti), x, y); } // (its nucleus as itself, a red proton, a deuteron's or triton's nucleons; it was a ball in the atom's own green, 1.39.6)
   if (d.hyp) { ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, rb + 1.5, 0, Math.PI * 2); ctx.stroke(); return rb + 4; }
   const R0 = rb + Math.max(2.5, 0.1 * s), th = W.at * 6 + o.id, mc = XP['mu-'].col;
   ctx.strokeStyle = rgba(mc, 0.5); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R0, 0, Math.PI * 2); ctx.stroke();
@@ -1237,7 +1237,7 @@ function exoInside(ctx, o, x, y, c, hx) {
   if (W.ultra && b < 2) return 0;
   if (d.hyp || d.atom || d.stuck) {
     const Z = d.hyp ? d.Z : d.stuck ? 2 : 1, N = d.hyp ? d.N : d.stuck ? 2 : d.N | 0;
-    const nsp = nucleusSprite(Z, N, b, false);
+    const nsp = nucleusSprite(Z, N, b, !!d.anti); // (antimatter's μ⁺p̄: its antinucleus, 1.39.6)
     ctx.globalCompositeOperation = 'lighter';
     if (!R.lite) drawSprite(glowSprite(c, Math.max(7, nsp.rn * 3)), x, y, 0.4);
     ctx.globalCompositeOperation = 'source-over';

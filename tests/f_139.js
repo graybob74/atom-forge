@@ -1105,6 +1105,35 @@ PARTS.gxgame = async (page, check) => { // (item 122: g-xTB as the game's quantu
   check(r.had > 2e6 && !r.early && r.method === 6 && r.gx && r.bonds === 4 && Math.abs(r.drift) < 3e-4 && r.E < -18.5 && r.E > -21,
     `item 122 g-xTB in the page: the module (${(r.had * 0.75 / 1e6).toFixed(1)} MB, carried in the page) is compiled only when the method is chosen; two waters then run on it (${(-r.E).toFixed(2)} eV below their atoms, books within ${Math.abs(r.drift).toExponential(0)} eV over 30 steps)`, 'item 122 g-xTB page: ' + JSON.stringify(r));
 };
+PARTS.mustore = async (page, check) => { // (1.39.6 item 123: a slow μ⁺ among the atoms, pulled by every charge)
+  const out = {};
+  for (const d3 of [false, true]) {
+    const X = load('all', { seed: 3 }), W = X.W; X.PRESETS[d3 ? 'd3empty' : 'empty'].build(); W.T = 0; W.gamma = 0; W.decayOn = false; X.RP.mu = true;
+    const e = X.addLepton(X.ELEC, -2, 0, 0, 0); if (d3) e.z = 0;
+    const m = X.addExo('mu+', 2, 0, 0, 1, 0); if (d3) { m.z = 0; m.uz = 0; }
+    X.forcesNoEvents(); const books = () => X.totalEnergy().total - W.ledger.nuc + W.ledger.bath, E0 = books(); let E = E0, conv = 0, rec = -1;
+    for (let i = 0; i < 20000 && rec < 0; i++) { X.step(0.0005); const b = books(); if (i === 0) conv = Math.abs(b - E); E = b; const mu = W.parts.find(p => !p.dead && p.mu); if (mu && mu.ne > 0) rec = i; }
+    const mu = W.parts.find(p => !p.dead && p.mu);
+    out[d3 ? 'd3' : 'flat'] = { exo: W.exo.filter(o => !o.dead).length, made: mu ? X.speciesLabel(mu) : null, fs: +(rec * 0.0005 * 10.18).toFixed(2), conv: +conv.toExponential(1), drift: +(books() - E0).toExponential(1), light: +W.ledger.escaped.toFixed(2) };
+  }
+  const ok = ['flat', 'd3'].every(k => out[k].exo === 0 && out[k].made === 'Mu' && out[k].fs > 0.2 && out[k].conv < 1e-6 && Math.abs(out[k].drift) < 5e-3 && out[k].light > 5);
+  check(ok, `1.39.6 a slow μ⁺ becomes a bare μ⁺ among the atoms (books exact, ${out.flat.conv} eV): placed 4 Å from an electron, the two pull together and make muonium in ${out.flat.fs} fs, ${out.flat.light} eV leaving as light (3-D ${out.d3.fs} fs)`, '1.39.6 mustore: ' + JSON.stringify(out));
+};
+PARTS.antixa = async (page, check) => { // (1.39.6 item 124: μ⁺, π⁺, K⁺ caught by antiatoms, the mirror of the exotic atoms)
+  const books = (X) => X.totalEnergy().total - X.W.ledger.nuc + X.W.ledger.bath;
+  const chg = (X) => { const W = X.W; let q = (W.ledger.qOut || 0) + (W.ledger.qWall || 0) + (W.ledger.qObj || 0); for (const p of W.parts) if (!p.dead) q += p.q; for (const o of W.exo) if (!o.dead) q += o.q; return Math.round(q * 1e6) / 1e6; };
+  const r = {}; let ok = true;
+  for (const [sp, Z, A, want] of [['mu+', 1, 1, /μ⁺ caught by H̄ → μ⁺p̄/], ['mu+', 6, 12, /μ⁺ caught by C̄/], ['pi+', 8, 16, /π⁺ \+ \S*O/], ['K+', 1, 1, /K⁺ \+ p̄ → .*(Λ̄|Σ̄)/], ['pi+', 1, 1, /π⁺ \+ p̄ → n̄/]]) {
+    const X = load('all', { seed: 7 }), W = X.W; X.PRESETS.empty.build(); W.T = 0; W.gamma = 0; W.decayOn = true; W.warp = 1e6; X.RP.exo = true; X.RP.mu = true;
+    const tg = X.addNuc(Z, A - Z, Z, 0, 0, 0, 0, true); X.addExo(sp, 0.8, 0, 5, -1, 0);
+    X.forcesNoEvents(); const Q0 = chg(X); let E = books(X), worst = 0; const evs = new Set();
+    for (let i = 0; i < 3000; i++) { X.step(0.0005); const e = books(X); worst = Math.max(worst, Math.abs(e - E)); E = e; for (const ev of W.events) evs.add(ev.text); }
+    const txt = [...evs].join(' | '), matter = W.parts.some(p => !p.dead && p.k === X.NUC && p.Z + p.N > 0 && !p.anti && p.Z > 0);
+    r[sp + Z] = { worst: +worst.toExponential(1), q: chg(X) === Q0, matter, re: want.test(txt), txt: txt.slice(0, 120) };
+    if (!(worst < 1e-3 && chg(X) === Q0 && !matter && want.test(txt))) ok = false;
+  }
+  check(ok, `1.39.6 antimatter's exotic atoms: a μ⁺ caught by antihydrogen (μ⁺p̄) and by anticarbon, a π⁺ by antioxygen and antihydrogen, a K⁺ by antihydrogen (→ Λ̄ or Σ̄): their antiparticles' cascades and absorptions mirrored, books and charge exact, nothing of matter made`, '1.39.6 antixa: ' + JSON.stringify(r));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;
