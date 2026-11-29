@@ -852,6 +852,9 @@ function molecule(p) {
 }
 /* bonded to anything (a stored bond, or with continuous bond orders an order of 0.5 or more) */
 function linked(p) { return p.bonds.length > 0 || (p.bom && boNbrs(p).length > 0); }
+/* An atom's bonds as shown (hover, Inspect): its stored bonds' orders, or a member of the bond orders' (continuous or
+   quantum), which holds no stored bonds, the sum of this step's orders to one decimal (1.40.1 bug fix: it read 0). */
+function bondsUsed(p) { if (!(BO.any && p.bom)) return p.used; let s = 0; for (const [a, b, n] of boBonds()) if (a === p || b === p) s += n; return Math.round(s * 10) / 10; }
 function hill(atoms, plain) {
   const cnt = {}; let q = 0;
   for (const a of atoms) { const s = a.mu ? 'Mu' : a.el ? (a.anti ? barSym(a.el.sym) : elSym(a)) : 'n'; cnt[s] = (cnt[s] || 0) + 1; q += a.q; }

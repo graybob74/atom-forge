@@ -1233,6 +1233,29 @@ PARTS.gxreal = async (page, check) => { // (item 122: with Maximum realism, a cl
     && r.before === 2 && r.on.real && r.on.xq === 5 && r.on.method === 5 && r.on.past === 6 && /g-xTB past 10 electrons/.test(r.on.sum) && r.note && !r.off.real && r.off.past === 2,
     `item 122 Maximum realism: two waters (20 electrons, past the exact method's 10) are g-xTB's (${(-o.w.E).toFixed(2)} eV below their atoms; GFN2-xTB, as without Maximum realism, ${(-o.g.E).toFixed(2)}), the books within ${Math.abs(o.w.open).toExponential(0)} eV over 60 steps, and changing which takes them over is booked (${Math.abs(o.sw.open).toExponential(0)} eV open); two H₂ stay the exact method's; the switch turns it on and off in the page, the summary saying "g-xTB past 10 electrons"; without the module it stays GFN2-xTB`, 'item 122 g-xTB maximum realism: ' + JSON.stringify({ o, r }));
 };
+PARTS.bohover = async (page, check) => { // (1.40.1 bug fix: quantum bonds and bond orders in the hover box, Inspect and the particle view)
+  let own = null; if (!page) { const { openPage } = require('./browser'); own = await openPage({ viewport: { width: 1100, height: 760 }, settle: 800 }); page = own.page; }
+  const out = {};
+  for (const m of [6, 2, 0]) {
+    out['m' + m] = await page.evaluate(async (m) => {
+      const w = (ms) => new Promise(r => setTimeout(r, ms)); loadPreset('empty'); setRunning(false);
+      if (m) { setSetting('xq', m); setSetting('bo', 2); } else setSetting('bo', 0);
+      addMolecule('H2O', 0, 0, 0, 0); for (let i = 0; i < 4; i++) { W.dt = chooseDt(); step(W.dt); }
+      if (m === 6 && typeof GX !== 'undefined' && GX.ready === false) await w(1500);
+      for (let i = 0; i < 4; i++) { W.dt = chooseDt(); step(W.dt); }
+      const O = W.parts.find(p => !p.dead && p.Z === 8), H = W.parts.find(p => !p.dead && p.Z === 1);
+      R.cx = O.x; R.cy = O.y; W.dirty++; await w(100);
+      updateHover(w2sx(O.x), w2sy(O.y)); const tip = $('tip').innerText.replace(/\s+/g, ' ');
+      const b0 = bondPair; let pairs = 0; bondPair = function (...a) { pairs++; return b0.apply(this, a); }; R.view.bohr = 'nuc'; W.dirty++; await w(300); bondPair = b0; R.view.bohr = 'auto';
+      const r = { member: !!O.bom, qm: BO.qm, stored: O.bonds.length, tip: tip.slice(0, 120), shown: bondsUsed(O), hShown: bondsUsed(H), pairs };
+      setSetting('bo', 0); setSetting('xq', 1); loadPreset('empty'); return r;
+    }, m);
+  }
+  if (own) { if (own.errors.length) check(false, '', '1.40.1 bohover page errors: ' + own.errors.join(' | ')); await own.browser.close(); }
+  const okQ = (r) => r.member && r.stored === 0 && r.shown > 1.6 && r.shown < 2.4 && r.hShown > 0.8 && /bonds (1\.[6-9]|2(\.[0-3])?)\/2/.test(r.tip) && r.pairs >= 2;
+  const ok = okQ(out.m6) && okQ(out.m2) && !out.m0.member && out.m0.shown === 2 && /bonds 2\/2/.test(out.m0.tip) && out.m0.pairs >= 2;
+  check(ok, `1.40.1 a water molecule under quantum bonds (g-xTB: oxygen's bonds ${out.m6.shown}/2; GFN2-xTB: ${out.m2.shown}/2) shows its bonds in the hover box and Inspect (they read 0) and in the particle view (${out.m6.pairs} bonds' electron pairs drawn; none were)`, '1.40.1 bohover: ' + JSON.stringify(out));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

@@ -2051,6 +2051,17 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   only its known slow-motion-button miss; no run without one of the two. That timeout now hits most runs there and
   wants a look of its own.
 
+## 1.40.1 (not yet released)
+
+- **Bug fix: quantum bonds and bond orders did not show in the hover box, Inspect or the particle view** (the owner:
+  "when something bonds with the new xtb, you can see the bonds but you can't see them in particle view or on the little
+  bonds: 0/2"). An atom under Experimental bond orders (continuous or quantum: GFN1, GFN2, exact, g-xTB) lets go of its
+  stored bonds; its bonds are each step's orders (boBonds), which the normal view drew (boDrawBonds) but the hover box
+  and Inspect counted the stored ones (`p.used`: 0) and the flat particle view drew only stored bonds (the 3-D one
+  already took both). Now `bondsUsed(p)` gives a member's sum of this step's orders to one decimal (water's oxygen
+  1.8/2 under g-xTB and under GFN2-xTB, 0/2 before), Inspect says it is the step's bond orders, the "radical" pill counts
+  from it, and drawBondPairs draws the orders' bonds too. Check: f_139 `bohover`.
+
 ## 1.40.0 (released 2026-11-28; built as 1.39.6)
 
 - **Free protons, neutrons and electrons drawn half as big outside the particle view** (the owner, 2026-11-27: "free

@@ -1741,7 +1741,7 @@ function updateHover(px, py) {
     t1 = mol ? `${en} in ${isoFormula(mol)}${nm ? ' (' + nm + ')' : ''}` : `${en}${p.q ? ((p.anti ? -p.q : p.q) > 0 ? ' cation ' : ' anion ') + speciesLabel(p) : ' atom'}`;
     const ic = p.q || (mol && mol.some(a => a.q)) ? ionicCluster(p) : null, it = ic && ionicText(ic, true); // (held ionically: the compound's name)
     if (it) t1 += ` in ${it}`;
-    t2 = `${nucSymA(p.Z, p.N, p.anti)} · ${p.ne} ${p.anti ? 'e⁺' : 'e⁻'} · bonds ${p.used}/${p.cap}${p.tLocal ? ' · ' + fmtT(p.tLocal) : ''}`;
+    t2 = `${nucSymA(p.Z, p.N, p.anti)} · ${p.ne} ${p.anti ? 'e⁺' : 'e⁻'} · bonds ${bondsUsed(p)}/${p.cap}${p.tLocal ? ' · ' + fmtT(p.tLocal) : ''}`;
   }
   if (W.d3 && SET.dist3) { cam3Update(); t2 += ` · ${fmtNum(Math.hypot(p.x - C3.ex, p.y - C3.ey, (p.z || 0) - C3.ez), 3)} Å from the camera`; } // (Settings → 3-D, 1.33.1)
   tip.innerHTML = `<div class="t1">${esc(t1)}</div><div class="t2">${esc(t2)}</div>`;
@@ -2279,7 +2279,7 @@ function inspectBuild(box, p, pinned) {
     pills = p.mu ? `<span class="pill hot">its muon decays: mean life 2.197 µs (e⁺ + νₑ + ν̄μ)</span>` : `<span class="pill ${nuc.stable || bareStable(nuc, p) ? 'good' : 'hot'}">${esc(nuc.stable ? 'stable nucleus' : lifeText(nuc, p))}</span>`;
     if (!nuc.stable && nuc.modes.length) pills += `<span class="pill hot">${esc(nuc.modes.map(m => modeLabel(m.mode)).join(' / '))}</span>`;
     if (bareStable(nuc, p)) bareNote = `<p class="note">It decays only by pulling in one of its own electrons (electron capture), and it has none: stripped bare it cannot decay, as bare ⁷Be in storage rings does not. Give it an electron (right-click → Add electron) and its half-life applies again.</p>`;
-    if (p.ne > 0 && p.cap - p.used > 0 && !el.dblock) pills += `<span class="pill em">radical: ${p.cap - p.used} free valence</span>`;
+    { const fr = p.cap - Math.round(bondsUsed(p)); if (p.ne > 0 && fr > 0 && !el.dblock) pills += `<span class="pill em">radical: ${fr} free valence</span>`; } // (a bond-order member's: from its orders, 1.40.1)
     if (p.ne > 0 && unpairedOf(p) > 0) pills += `<span class="pill em">paramagnetic</span>`;
     if (FERRO[p.Z] && (p.tLocal || 0) < FERRO[p.Z][0]) pills += `<span class="pill em">ferromagnetic (Curie ${FERRO[p.Z][0]} K)</span>`;
     if (p.anti) pills += `<span class="pill" style="color:${PBAR_COL};border-color:${PBAR_COL}">antimatter: annihilates on contact with matter</span>`;
@@ -2293,7 +2293,7 @@ function inspectBuild(box, p, pinned) {
     if (p.ne > 0) {
       kv.push([p.anti ? 'Positrons' : 'Electrons', `${p.ne} (${configString(p.Z, p.ne)})`]);
       kv.push([p.anti ? 'Valence positrons' : 'Valence electrons', String(p.val)]);
-      if (!el.dblock || p.bonds.length) kv.push(['Bonds used / capacity', `${p.used} / ${p.cap}`]);
+      if (!el.dblock || p.bonds.length || p.bom) kv.push(['Bonds used / capacity', `${bondsUsed(p)} / ${p.cap}${BO.any && p.bom ? ' (this step\u2019s bond orders)' : ''}`]);
       if (p.lp) kv.push(['Lone pairs', String(p.lp)]);
       kv.push(['Charge', (p.q > 0 ? '+' : '') + p.q + (Math.abs(p.qp) > 0.005 ? ` (partial ${p.qp > 0 ? '+' : ''}${p.qp.toFixed(2)})` : '')]);
       kv.push(['Next ionization energy', fmtE(ionE(p.Z, p.ne) * muIonF(p))]); // (muonium as hydrogen: its own reduced mass, 1.27)

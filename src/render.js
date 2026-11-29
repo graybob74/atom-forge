@@ -550,7 +550,7 @@ function glSlotsPrepare() {
 function drawBondPairs(rt) {
   const ctx = R.ctx;
   ctx.save();
-  for (const bd of W.bonds) {
+  for (const bd of BO.any ? W.bonds.concat(boDrawBonds()) : W.bonds) { // (bond orders' and quantum bonds' too: they hold no stored bonds, 1.40.1 bug fix)
     const a = bd.a, b = bd.b;
     if (W.wall === 'wrap' && (Math.abs(b.x - a.x) > W.box.w / 2 || Math.abs(b.y - a.y) > W.box.h / 2)) continue;
     const x0 = w2sx(a.x), y0 = w2sy(a.y), x1 = w2sx(b.x), y1 = w2sy(b.y);
