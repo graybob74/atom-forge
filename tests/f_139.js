@@ -940,6 +940,21 @@ PARTS.realsw = async (page, check) => { // (1.39.6 item 121: the Maximum realism
     r.reload.real === false && r.reload.rpExo === false && r.reload.rpPol === false && r.reload.pi === 0 && !off.real && off.xq === 1 && off.bo === 0 && off.pi === 8 && off.rpPol === false && off.rpExo === false && !off.qm && !off.ultra && r.reset.length === 0,
     `1.39.6 Maximum realism (Settings → Experimental): one switch sets the exact quantum bonds, 32 beads, full waves, the ultra-realistic mode, reach 12 Å, the 0.1 fs step and every realistic switch (an H₂ is then solved exactly); turned off, each goes back to what it was; at a start it is off and the kept switches it changed are as they were`, '1.39.6 realsw: ' + JSON.stringify(r));
 };
+PARTS.madehypo = async (page, check) => { // (1.39.6: hypothetical particles made in collisions are in the Data tab's Made here, tagged)
+  const X = load('all', { seed: 5 }), W = X.W; X.PRESETS.empty.build(); W.T = 0; W.gamma = 0; W.decayOn = false; W.wall = 'open'; W.collider = { made: {} }; X.RP.bsm = true; X.BSM.boost = 1e15;
+  for (let k = 0; k < 40; k++) {
+    for (const p of W.parts) X.kill(p); W.parts = []; W.exo = []; W.rays = []; X.forcesNoEvents();
+    const a = X.addNuc(1, 0, 0, -0.01, 0, 0, 0, false), b = X.addNuc(1, 0, 0, 0.01, 0, 0, 0, false), K = (100e6 / 2 - 938.272) * 1e6;
+    X.setMotion(a, K, 1, 0); X.setMotion(b, K, -1, 0); X.forcesNoEvents(); const P = X.add4(X.p4of(a, true), X.p4of(b, true)); X.nnInelastic(a, b, 0, 0, P, X.mass4(P));
+  }
+  const hyp = W.made ? [...W.made.part.keys()].filter(k => X.XP[k].hypo) : [];
+  let own = null; if (!page) { const { openPage } = require('./browser'); own = await openPage({ viewport: { width: 1280, height: 860 }, settle: 800 }); page = own.page; }
+  const rows = await page.evaluate(() => { W.made = null; noteMade([{ t: 'x', sp: 'BH' }, { t: 'x', sp: 'wimp' }, { t: 'x', sp: 'pi0' }], [], 'test'); renderMade(); const r = [...$('dMade').querySelectorAll('tr')].map(t => t.innerText.replace(/\s+/g, ' ')); W.made = null; renderMade(); return r; });
+  if (own) await own.browser.close();
+  const tag = (s) => rows.some(r => r.includes(s) && r.includes('hypothetical'));
+  check(hyp.length >= 2 && tag('black hole') && tag('WIMP') && rows.some(r => r.includes('WIMP') && r.includes('stable')) && !rows.some(r => r.includes('pion') && r.includes('hypothetical')),
+    `1.39.6 hypothetical particles made in collisions (${hyp.join(', ')}) are listed in Made here, tagged "hypothetical" (a pion is not), a WIMP's life as stable`, '1.39.6 madehypo: ' + JSON.stringify({ hyp, rows }));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

@@ -2114,6 +2114,12 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   (one thread, a step): flat water 268 → 48–53 ms, 3-D water 457 → 66, two H₂ 21 → 8–11 (flat), 30 → 12–15 (3-D);
   Maximum realism two H₂ 0.58 → 0.28 s (flat), 0.77 → 0.24 s (3-D), one water 7.5 → 1.4 s. The central differences
   stay as the check (`o.numeric`). Check: f_139 `fci` (analytic against numerical).
+- **Hypotheticals in Made here** (the owner: "are hypotheticals shown in made here? if not add them"). They were: the
+  ones the game makes (black holes, Z′, leptoquark pairs and single leptoquarks from collisions with hypothetical
+  particles on) go through tally/noteMade like any product (60 boosted 100 TeV p p collisions: BH, Z′, LQ, L̄Q listed).
+  The others (WIMP, axion, strangelet, …) are only placed, and placed particles of any kind are not "made". Their rows
+  now carry a "hypothetical" tag, as the collider's list groups them, and a WIMP's infinite life reads "stable" (it
+  read "mean life ∞"). Check: f_139 `madehypo`.
 - **Bug fix: π-stacking in 3-D hung on H₂.** `ringType` asked a hydrogen's partner whether it was a ring carbon, and an
   H₂'s partner is the other hydrogen, which asked back: the stack overflowed (found turning Maximum realism on in 3-D
   with two H₂). It asks only a carbon now. Check: f_139 `ringh2`.
