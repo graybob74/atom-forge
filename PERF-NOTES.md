@@ -2051,6 +2051,14 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   only its known slow-motion-button miss; no run without one of the two. That timeout now hits most runs there and
   wants a look of its own.
 
+- **Bug fix: bond orders drawn as bonds that the molecule did not count** (the owner, a picture of four zincs and a
+  carbon: "it looks like 4 zincs are bonded but it says only 3 are and then there are other lines"). Under bond orders
+  (continuous or quantum) lines were drawn from order 0.15 (boDrawBonds, boBonds) but an atom joined its neighbour's
+  molecule only from 0.5 (boNbrs): a zinc held by Zn–Zn orders 0.40 and 0.34 was drawn bonded and left out of the
+  formula (CZn₃, 5 lines, 3 counted). Now one threshold, `BO_LINK` = 0.3 (the order the members' clusters and the soft
+  wall already went by), for the lines, the molecule (its name, Inspect, the hover box) and the count: CZn₄, 5 lines,
+  5 counted. Display and naming only; the forces are the same. Check: f_139 `bolink`. (f_126q expects the 4th Quantum
+  method button, g-xTB's.)
 - **Bug fix: quantum bonds and bond orders did not show in the hover box, Inspect or the particle view** (the owner:
   "when something bonds with the new xtb, you can see the bonds but you can't see them in particle view or on the little
   bonds: 0/2"). An atom under Experimental bond orders (continuous or quantum: GFN1, GFN2, exact, g-xTB) lets go of its

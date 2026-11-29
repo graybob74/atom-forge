@@ -1256,6 +1256,16 @@ PARTS.bohover = async (page, check) => { // (1.40.1 bug fix: quantum bonds and b
   const ok = okQ(out.m6) && okQ(out.m2) && !out.m0.member && out.m0.shown === 2 && /bonds 2\/2/.test(out.m0.tip) && out.m0.pairs >= 2;
   check(ok, `1.40.1 a water molecule under quantum bonds (g-xTB: oxygen's bonds ${out.m6.shown}/2; GFN2-xTB: ${out.m2.shown}/2) shows its bonds in the hover box and Inspect (they read 0) and in the particle view (${out.m6.pairs} bonds' electron pairs drawn; none were)`, '1.40.1 bohover: ' + JSON.stringify(out));
 };
+PARTS.bolink = async (page, check) => { // (1.40.1 bug fix: one bond-order threshold for the lines drawn, the molecule and the count)
+  const X = load('all', { seed: 3 }), W = X.W; X.PRESETS.empty.build(); W.T = 300;
+  [[0, 0], [2.4, 0.3], [1.1, 2.2], [-1.0, -2.3], [1.3, -1.1]].forEach(([x, y], i) => X.addAtom(i === 4 ? 'C' : 'Zn', x, y, { T: 0 }));
+  X.boQmMethod(2); X.boSet(2); X.forcesNoEvents();
+  for (let i = 0; i < 300; i++) { W.dt = X.chooseDt(); X.step(W.dt); }
+  const drawn = X.boDrawBonds(), links = W.parts.filter(p => !p.dead).reduce((s, p) => s + X.boNbrs(p).length, 0) / 2;
+  const inDrawn = new Set(drawn.flatMap(b => [b.a, b.b])), mol = X.molecule(W.parts.find(p => p.Z === 6 && !p.dead));
+  const r = { drawn: drawn.length, links, formula: X.isoFormula(mol), allIn: [...inDrawn].every(p => mol.includes(p)), weakest: +Math.min(...X.boBonds().map(b => b[2])).toFixed(2) };
+  check(r.drawn === r.links && r.allIn && r.weakest >= 0.3, `1.40.1 under quantum bonds, a zinc–carbon cluster: the ${r.drawn} lines drawn are the ${r.links} bonds its molecule (${r.formula}) is made of (drawn from 0.15, joined from 0.5 before: a zinc drawn bonded was left out)`, '1.40.1 bolink: ' + JSON.stringify(r));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;
