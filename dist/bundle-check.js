@@ -12041,10 +12041,12 @@ function stepPlain(dt) {
   _nRadLast = nRad; _fmNext = W.nextId;
   rpMark(3);
   if (RP.exm) exoMark(); // (unstable particles meet each other, 1.27 feature 24: hep.js exoMeet)
+  else if (W.exo.length > 1) muAtomMark(); // (muonic atoms meet each other in any case, 1.39.6)
   const tX = _profOn ? performance.now() : 0;
   const nXb = moveExos(dt, id0) || 0;
   if (_profOn) PROF.exo += performance.now() - tX; // (the unstable particles' flight, inside 'walls': the benchmark names it, 1.39.1)
   if (RP.exm) exoMeet();
+  if (W.exo.length > 1) muAtomMeet(); // (1.39.6)
   if (W.nmr) nmrTick(dt); // (nuclear spins after an NMR pulse turn in the field, Realistic particles 6, 1.27: hep.js)
   if (nRad + nXb >= 2) beamCollisions(id0);
   if (W.collider) { rampRing(); if (W.step % 16 === 0) colliderRefill(); }
@@ -28879,6 +28881,43 @@ function muAtomScatter3(o, x0, y0, z0) {
   if (o.hitId && !hits.some(h => h[1].id === o.hitId)) o.hitId = 0;
   return false;
 }
+/* Muonic atoms meeting each other (1.39.6; the owner: "they also don't collide with each other"). As one meets a
+   nucleus (muAtomScatter): an elastic bounce, isotropic in the centre of mass, momentum and kinetic energy exactly kept
+   (eV energies, non-relativistic), at the reach every neutral meets a nucleus with in normal play (R_NN, 0.35 Å); in the
+   ultra-realistic mode the reach of the larger of the two's measured cross sections on hydrogen (no μp–μp value is
+   measured: a stand-in), where they would almost never meet. Paths' closest approach over the step, as exoMeet. The other
+   neutral exotic atoms (antiprotonic helium, protonium, pionium, true muonium, positronium, muonium) meet each other and
+   these the same way in normal play; in the ultra-realistic mode, with nothing measured for them, they do not. */
+function muAtomMark() { for (const o of W.exo) if (xAtomMeets(o)) { o._mx = o.x; o._my = o.y; o._mz = W.d3 ? o.z : 0; } }
+const xAtomMeets = (o) => { const d = XP[o.sp]; return !d.q && !!(d.atom || d.xat || d.ps || d.pn || d.muonium); }; // (the neutral exotic atoms: muonic hydrogen, antiprotonic helium, protonium, pionium, true muonium, positronium, muonium)
+function muAtomMeet() {
+  const L = []; for (const o of W.exo) if (!o.dead && !o.xb && xAtomMeets(o) && o._mx !== undefined && !(W.ultra && !MU_SCAT[o.sp])) L.push(o); // (ultra-realistic: those with a measured cross section only)
+  if (L.length < 2) return 0;
+  const d3 = W.d3; let n = 0;
+  for (let i = 0; i < L.length; i++) {
+    const a = L[i]; if (a.dead) continue;
+    for (let j = i + 1; j < L.length; j++) {
+      const b = L[j]; if (b.dead) continue;
+      const R = W.ultra ? Math.max(muScatReach(a.sp), muScatReach(b.sp)) : R_NN;
+      const rx = b._mx - a._mx, ry = b._my - a._my, rz = d3 ? b._mz - a._mz : 0;
+      if (Math.abs(rx) > 30 || Math.abs(ry) > 30 || Math.abs(rz) > 30) continue;
+      const dx = (b.x - b._mx) - (a.x - a._mx), dy = (b.y - b._my) - (a.y - a._my), dz = d3 ? (b.z - b._mz) - (a.z - a._mz) : 0, L2 = dx * dx + dy * dy + dz * dz;
+      let t = L2 > 0 ? -(rx * dx + ry * dy + rz * dz) / L2 : 0; const closing = t > 1; t = clamp(t, 0, 1);
+      if (closing || t <= 0) { if (a.mmId === b.id && t <= 0 && rx * rx + ry * ry + rz * rz > R * R) { a.mmId = 0; b.mmId = 0; } continue; }
+      const ex = rx + t * dx, ey = ry + t * dy, ez = rz + t * dz;
+      if (ex * ex + ey * ey + ez * ez >= R * R || (a.mmId === b.id && b.mmId === a.id)) continue;
+      a.mmId = b.id; b.mmId = a.id; // (one pass, one encounter)
+      const ma = a.m / PHYS.AMU_MEV, mb = b.m / PHYS.AMU_MEV, M = ma + mb, va = Math.sqrt(2 * Math.max(0, a.KE) / ma), vb = Math.sqrt(2 * Math.max(0, b.KE) / mb);
+      const A = [va * a.ux, va * a.uy, d3 ? va * (a.uz || 0) : 0], B = [vb * b.ux, vb * b.uy, d3 ? vb * (b.uz || 0) : 0];
+      const V = [0, 1, 2].map(k => (ma * A[k] + mb * B[k]) / M), w = Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]);
+      let c = rdir(); if (!d3) c = [c[0], c[1], 0];
+      const set = (o, v) => { const s = Math.hypot(v[0], v[1], v[2]), m = o.m / PHYS.AMU_MEV; o.KE = 0.5 * m * s * s; if (s > 0) { o.ux = v[0] / s; o.uy = v[1] / s; if (d3) o.uz = v[2] / s; } exoSpeed(o); };
+      set(a, [0, 1, 2].map(k => V[k] + c[k] * w * mb / M)); set(b, [0, 1, 2].map(k => V[k] - c[k] * w * ma / M));
+      W.count.muScat = (W.count.muScat || 0) + 1; n++;
+    }
+  }
+  return n;
+}
 /* Muons bound in heavier atoms: decay in orbit, or capture by the nucleus (μ⁻ + p → n + ν). */
 function muBoundTick(dt) {
   const clock = W.decayOn ? dt * PHYS.TU_S * W.warp : 0;
@@ -29983,6 +30022,22 @@ function exoSetVel(o, u, v) {
   if (v > 0) { o.ux = u[0] / v; o.uy = u[1] / v; if (W.d3) o.uz = u[2] / v; }
   exoSpeed(o);
 }
+/* The Push/Pull tool on what flies in W.exo (1.39.6; the owner: "the attract tool does not work on a few things, like
+   muonic atoms"): muonic atoms, muonium, positronium, pions, kaons, hyperons, the hypothetical ones. The same well as
+   the atoms' (toolForces: U = s·(d/R)² attracting, |s|·(1 − d/R)² repelling, the same for every particle), its force
+   over the step given to the momentum, relativistically (pc in eV: F·h·c). A beam's and one stopped in matter are left. */
+function exoPull(o, h) {
+  const t = W.tool; if (!t || t.type !== 'pull' || o.xb || o.stop || !(h > 0)) return;
+  const d3 = W.d3, dx = t.x - o.x, dy = t.y - o.y, dz = d3 ? (t.z || 0) - o.z : 0, d2 = dx * dx + dy * dy + dz * dz, R = t.R, R2 = R * R;
+  if (d2 > R2 || d2 < 1e-8) return;
+  const r = Math.sqrt(d2), U0 = Math.abs(t.s), F = t.s > 0 ? 2 * U0 * r / R2 : -2 * U0 * (1 - r / R) / R, k = F * h * PHYS.C / r;
+  const mc2 = o.m * MEV, K = Math.max(0, o.KE), pc = Math.sqrt(K * (K + 2 * mc2));
+  const px = pc * o.ux + k * dx, py = pc * o.uy + k * dy, pz = d3 ? pc * (o.uz || 0) + k * dz : 0, pm = Math.sqrt(px * px + py * py + pz * pz);
+  if (!(pm > 0)) return;
+  o.ux = px / pm; o.uy = py / pm; if (d3) o.uz = pz / pm;
+  o.KE = pm * pm / (Math.sqrt(pm * pm + mc2 * mc2) + mc2); // (√(p²c² + m²c⁴) − mc², without the cancellation)
+  exoSpeed(o);
+}
 function exoSpeed(o) { const g = 1 + o.KE / (o.m * MEV); o.gam = g; o.v = PHYS.C * Math.sqrt(Math.max(0, 1 - 1 / (g * g))); }
 /* Lab › Time › "Let the shortest-lived show" (W.minShow 1 or 2): a particle that would decay before it is seen (a
    resonance within a proton's width, a π⁰ or Σ⁰ within nanometres) is held until it has flown a few ångströms or a
@@ -30014,6 +30069,7 @@ function moveExos(dt, id0) {
     }
     const d = XP[o.sp], x0 = o.x, y0 = o.y;
     if (dec && exoHeld(o)) { dec = false; h = dt; o.wait = true; } // (held to be seen: it flies the whole step, and may decay in a later one)
+    if (W.tool && W.tool.active && !o.xb) exoPull(o, h); // (the Push/Pull tool, 1.39.6)
     if ((d.hypo || d.remnant) && !o.xb && W.wall !== 'open') { if (hypoFly(o, d, h)) continue; } // (kept in a closed box, in short steps, 1.39.1 item 105)
     else if (o.xb) { moveExoBeam(o, h); nXb++; } else flyExo(o, h);
     if (W.objs.length && !o.xb && !o._sub && objExo(o, x0, y0)) continue; // (placed objects: props.js)
@@ -30264,6 +30320,7 @@ function moveExos3(dt, id0) {
     const d = XP[o.sp];
     if (dec && exoHeld(o)) { dec = false; h = dt; o.wait = true; }
     if (o.stop) h = 0; // (at rest: it waits for its decay)
+    if (W.tool && W.tool.active && !o.xb && h > 0) exoPull(o, h); // (the Push/Pull tool, 1.39.6)
     const x0 = o.x, y0 = o.y, z0 = o.z;
     if (o.xb) nXb++;
     if ((d.hypo || d.remnant) && !o.xb && W.wall !== 'open') { if (hypoFly(o, d, h)) continue; } // (kept in a closed box, in short steps, 1.39.1 item 105)
@@ -34168,6 +34225,7 @@ function drawParticles(rt) {
       if (!R.lite) drawSprite(glowSprite(p.anti ? [190, 120, 255] : [255, 110, 90], rn * 3.2), x, y, 0.35);
       ctx.globalCompositeOperation = 'source-over';
       nucleusBeads(ctx, x, y, rn, p.Z, p.N, 1, p.anti);
+      if (p.muB) muOrbit(ctx, p, x, y, rn); // (a bare nucleus with a muon: it shows, 1.39.6)
       if (p.Z + p.N === 1 && bohrMode !== 'nuc') { if (rn > 9) label(ctx, p.anti ? 'p̄' : 'p', x, y, rn, '#2a1414'); } // (a lone proton's symbol inside, as the neutron's, 1.39.6)
       else if (rn > 7 && lblOn(p) && bohrMode !== 'nuc') smallTag(ctx, speciesLabel(p), x, y + rn + 9);
       continue;
@@ -34426,14 +34484,14 @@ function drawWaves() {
 function exoAtomPic(ctx, o, x, y, c, hx, s) {
   const d = XP[o.sp];
   if (d.ps) {
-    const R0 = Math.max(W.d3 ? 2.5 : 5, 0.53 * s), th = W.rt * 4 + o.id, er = W.d3 ? clamp(0.042 * s, 1.4, 3.6) : Math.max(2.4, 1.2 * electronR()), cx = R0 * Math.cos(th), cy = R0 * Math.sin(th); // (3-D: smaller floors at its own depth's scale: far away it was drawn 7 px round to an atom's 2.4, 1.33)
+    const R0 = Math.max(W.d3 ? 2.5 : 5, 0.53 * s), th = W.at * 4 + o.id, er = W.d3 ? clamp(0.042 * s, 1.4, 3.6) : Math.max(2.4, 1.2 * electronR()), cx = R0 * Math.cos(th), cy = R0 * Math.sin(th); // (3-D: smaller floors at its own depth's scale: far away it was drawn 7 px round to an atom's 2.4, 1.33)
     ctx.strokeStyle = rgba(c, 0.45); ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, R0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     drawSprite(ballSprite(E_COL, er), x + cx, y + cy); drawSprite(ballSprite(POS_COL, er), x - cx, y - cy);
     return R0 + 3;
   }
   if (d.pn) { // (protonium, 1.28.3: the p̄ and the p on opposite sides, the orbit shrinking level by level from n₀ to n₁ as its time, PN_T, runs; at least a few pixels so it is seen)
     const f = o.pnT0 !== undefined ? clamp((W.t - o.pnT0) / PN_T, 0, 1) : 0, n0 = o.pnN0 || 30, n1 = o.pnN1 || 2, n = Math.max(n1, Math.round(n0 - (n0 - n1) * f));
-    const R0 = Math.max(3, n * n * 5.77e-4 * s), th = W.rt * (3 + 9 * f) + o.id, cx = R0 * Math.cos(th), cy = R0 * Math.sin(th), br = Math.max(2.2, Math.min(4, 0.06 * s));
+    const R0 = Math.max(3, n * n * 5.77e-4 * s), th = W.at * (3 + 9 * f) + o.id, cx = R0 * Math.cos(th), cy = R0 * Math.sin(th), br = Math.max(2.2, Math.min(4, 0.06 * s));
     ctx.strokeStyle = rgba(c, 0.4); ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, R0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     drawSprite(ballSprite('#ff6a5a', br), x + cx, y + cy); drawSprite(ballSprite('#b678ff', br), x - cx, y - cy);
     return R0 + 3;
@@ -34441,9 +34499,10 @@ function exoAtomPic(ctx, o, x, y, c, hx, s) {
   if (!(d.atom || d.stuck || d.hyp)) return 0;
   const rb = clamp(0.18 * s, 3.2, 9);
   ctx.globalCompositeOperation = 'lighter'; if (!R.lite) drawSprite(glowSprite(c, Math.max(9, rb * 3)), x, y, 0.5); ctx.globalCompositeOperation = 'source-over';
-  drawSprite(ballSprite(hx, rb), x, y);
+  if (d.hyp) drawSprite(ballSprite(hx, rb), x, y);
+  else { const Z = d.stuck ? 2 : 1, N = d.stuck ? 2 : d.N | 0; drawSprite(nucleusSprite(Z, N, rb / rnUnit(Z + N), false), x, y); } // (its nucleus as itself, a red proton, a deuteron's or triton's nucleons; it was a ball in the atom's own green, 1.39.6)
   if (d.hyp) { ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, rb + 1.5, 0, Math.PI * 2); ctx.stroke(); return rb + 4; }
-  const R0 = rb + Math.max(2.5, 0.1 * s), th = W.rt * 6 + o.id, mc = XP['mu-'].col;
+  const R0 = rb + Math.max(2.5, 0.1 * s), th = W.at * 6 + o.id, mc = XP['mu-'].col;
   ctx.strokeStyle = rgba(mc, 0.5); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R0, 0, Math.PI * 2); ctx.stroke();
   drawSprite(ballSprite(_xpHex['mu-'] || (_xpHex['mu-'] = '#' + mc.map(v => v.toString(16).padStart(2, '0')).join('')), Math.max(1.4, rb * 0.35)), x + R0 * Math.cos(th), y + R0 * Math.sin(th));
   return R0 + 3;
@@ -34513,13 +34572,13 @@ function exoInside(ctx, o, x, y, c, hx) {
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, b * 0.25); ctx.beginPath(); ctx.arc(x, y, b * 1.05, 0, Math.PI * 2); ctx.stroke();
       return nsp.rn + 2;
     }
-    const R0 = nsp.rn + Math.max(3, b * 1.5), th = W.rt * 6 + o.id, tl = 1.0 + 0.3 * Math.sin(o.id); // the muon, a few hundred times closer in than an electron (on the watching clock, W.rt, so it goes round in slow motion too, 1.28.1)
+    const R0 = nsp.rn + Math.max(3, b * 1.5), th = W.at * 6 + o.id, tl = 1.0 + 0.3 * Math.sin(o.id); // the muon, a few hundred times closer in than an electron (on the watching clock, W.rt, so it goes round in slow motion too, 1.28.1)
     ctx.strokeStyle = rgba(c, 0.45); ctx.lineWidth = 1; strokeRing3(ctx, x, y, R0, tl);
     { const q = pring3(R0, th, tl); drawSprite(ballSprite(hx, Math.max(1.2, electronR() * 0.9)), x + q[0], y + q[1]); }
     return R0 + 2;
   }
   if (d.ps) { // positronium (1.27): an electron and a positron going round their middle, its orbit twice hydrogen's
-    const R0 = Math.max(W.d3 ? 2.5 : 6, 0.53 * R.s), th = W.rt * 4 + o.id, er = electronR(), tl = 1.0 + 0.3 * Math.sin(o.id), q0 = pring3(R0, th, tl), cx = q0[0], cy = q0[1]; // (W.rt: round while running at any speed, 1.28.1: on the pictures' clock they sat still in slow motion)
+    const R0 = Math.max(W.d3 ? 2.5 : 6, 0.53 * R.s), th = W.at * 4 + o.id, er = electronR(), tl = 1.0 + 0.3 * Math.sin(o.id), q0 = pring3(R0, th, tl), cx = q0[0], cy = q0[1]; // (W.rt: round while running at any speed, 1.28.1: on the pictures' clock they sat still in slow motion)
     ctx.strokeStyle = rgba(c, 0.4); ctx.lineWidth = 1; ctx.setLineDash([3, 3]); strokeRing3(ctx, x, y, R0, tl); ctx.setLineDash([]);
     drawSprite(ballSprite(E_COL, er), x + cx, y + cy); drawSprite(ballSprite(POS_COL, er), x - cx, y - cy);
     return R0 + 2;
@@ -34716,6 +34775,7 @@ function drawBohr(ctx, p, x, y, r, rt, col, rnTrue) { // rnTrue: the ultra-reali
     }
   }
   if (rnTrue === undefined) { if (p.mu) muNucleus(ctx, x, y, rn * 0.5); else nucleusBeads(ctx, x, y, rn, p.Z, p.N, 1, p.anti); } // (muonium: its μ⁺)
+  if (p.muB && rnTrue === undefined) muOrbit(ctx, p, x, y, rn); // (a muon in the atom: its orbit just outside the nucleus, as the particle view's, 1.39.6; the owner: "in shells view muons don't show")
   if (R.view.labels) {
     ctx.font = '600 12px "Azeret Mono", ui-monospace, monospace'; ctx.fillStyle = CHAMBER.text; ctx.textAlign = 'center';
     ctx.fillText((p.mu ? 'Mu' : nucSymA(p.Z, p.N, p.anti)) + (p.q ? sup((Math.abs(p.q) > 1 ? Math.abs(p.q) : '') + (p.q > 0 ? '+' : '-')) : ''), x, y + r * 1.25 + 12);
@@ -34902,10 +34962,12 @@ function spinArrow(ctx, x, y, s) {
   ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey);
   ctx.moveTo(ex, ey); ctx.lineTo(ex - 4 * ux + 2.5 * uy, ey - 4 * uy - 2.5 * ux); ctx.moveTo(ex, ey); ctx.lineTo(ex - 4 * ux - 2.5 * uy, ey - 4 * uy + 2.5 * ux); ctx.stroke();
 }
+/* (1.39.6, the owner: "the electron orbit animation slows with sim speed but muon animation doesn't": the muon's, positronium's and protonium's orbits now on the pictures' clock, W.at, as the electrons'; they were on the watching clock, W.rt) */
 function muOrbit(ctx, p, x, y, rn) { // (1.28.1, the owner: "add the muon in all muonic atoms to particle view": a faint ring for its orbit, a little further out, and on the watching clock, W.rt, so it goes round in slow motion too; and in 3-D)
-  const er = electronR(), R0 = rn + Math.max(2.5, 1.2 * er), th = W.rt * 6 + p.id;
-  ctx.strokeStyle = 'rgba(110,245,200,0.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R0, 0, Math.PI * 2); ctx.stroke();
-  drawSprite(ballSprite('#6ef5c8', Math.max(1.5, er * 1.2)), x + R0 * Math.cos(th), y + R0 * Math.sin(th));
+  const er = electronR(), R0 = rn + Math.max(2.5, 1.2 * er), th = W.at * 6 + p.id, sp = p.muB.sp || 'mu-';
+  const c = sp === 'mu-' ? [110, 245, 200] : sp === 'pbar' ? hexc(PBAR_COL) : XP[sp] ? XP[sp].col : [110, 245, 200]; // (a pion's, kaon's or antiproton's in its own colour, 1.39.6: all were the muon's)
+  ctx.strokeStyle = rgba(c, 0.45); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R0, 0, Math.PI * 2); ctx.stroke();
+  drawSprite(ballSprite(sp === 'mu-' ? '#6ef5c8' : '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''), Math.max(1.5, er * (sp === 'pbar' ? 1.6 : 1.2))), x + R0 * Math.cos(th), y + R0 * Math.sin(th));
 }
 function drawFlashes(rt) {
   if (R.lite) { W.flashes.length = 0; return; }
@@ -36641,6 +36703,7 @@ function bohr3(ctx, p, x, y, r, col) {
   shells3(ctx, p, x, y, radii, counts, er, -1, true, rate);
   const A = p.Z + p.N; if (A > 0) nucleus3(ctx, x, y, p.Z, p.N, rn / nucPos3(p.Z, p.N).rn, p.anti);
   shells3(ctx, p, x, y, radii, counts, er, 1, true, rate);
+  if (p.muB) muOrbit(ctx, p, x, y, rn); // (its muon, as in the flat shells view, 1.39.6)
   if (R.view.labels) { ctx.font = '600 12px "Azeret Mono", ui-monospace, monospace'; ctx.fillStyle = CHAMBER.text; ctx.textAlign = 'center'; ctx.fillText(nucSymA(p.Z, p.N, p.anti) + (p.q ? sup((Math.abs(p.q) > 1 ? Math.abs(p.q) : '') + (p.q > 0 ? '+' : '-')) : ''), x, y + r * 1.25 + 12); }
 }
 /* The orbitals' angular forms in space (real spherical harmonics squared, of a unit vector): at z = 0 the flat game's

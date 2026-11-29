@@ -414,6 +414,7 @@ function bohr3(ctx, p, x, y, r, col) {
   shells3(ctx, p, x, y, radii, counts, er, -1, true, rate);
   const A = p.Z + p.N; if (A > 0) nucleus3(ctx, x, y, p.Z, p.N, rn / nucPos3(p.Z, p.N).rn, p.anti);
   shells3(ctx, p, x, y, radii, counts, er, 1, true, rate);
+  if (p.muB) muOrbit(ctx, p, x, y, rn); // (its muon, as in the flat shells view, 1.39.6)
   if (R.view.labels) { ctx.font = '600 12px "Azeret Mono", ui-monospace, monospace'; ctx.fillStyle = CHAMBER.text; ctx.textAlign = 'center'; ctx.fillText(nucSymA(p.Z, p.N, p.anti) + (p.q ? sup((Math.abs(p.q) > 1 ? Math.abs(p.q) : '') + (p.q > 0 ? '+' : '-')) : ''), x, y + r * 1.25 + 12); }
 }
 /* The orbitals' angular forms in space (real spherical harmonics squared, of a unit vector): at z = 0 the flat game's

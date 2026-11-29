@@ -1508,6 +1508,43 @@ function muAtomScatter3(o, x0, y0, z0) {
   if (o.hitId && !hits.some(h => h[1].id === o.hitId)) o.hitId = 0;
   return false;
 }
+/* Muonic atoms meeting each other (1.39.6; the owner: "they also don't collide with each other"). As one meets a
+   nucleus (muAtomScatter): an elastic bounce, isotropic in the centre of mass, momentum and kinetic energy exactly kept
+   (eV energies, non-relativistic), at the reach every neutral meets a nucleus with in normal play (R_NN, 0.35 Å); in the
+   ultra-realistic mode the reach of the larger of the two's measured cross sections on hydrogen (no μp–μp value is
+   measured: a stand-in), where they would almost never meet. Paths' closest approach over the step, as exoMeet. The other
+   neutral exotic atoms (antiprotonic helium, protonium, pionium, true muonium, positronium, muonium) meet each other and
+   these the same way in normal play; in the ultra-realistic mode, with nothing measured for them, they do not. */
+function muAtomMark() { for (const o of W.exo) if (xAtomMeets(o)) { o._mx = o.x; o._my = o.y; o._mz = W.d3 ? o.z : 0; } }
+const xAtomMeets = (o) => { const d = XP[o.sp]; return !d.q && !!(d.atom || d.xat || d.ps || d.pn || d.muonium); }; // (the neutral exotic atoms: muonic hydrogen, antiprotonic helium, protonium, pionium, true muonium, positronium, muonium)
+function muAtomMeet() {
+  const L = []; for (const o of W.exo) if (!o.dead && !o.xb && xAtomMeets(o) && o._mx !== undefined && !(W.ultra && !MU_SCAT[o.sp])) L.push(o); // (ultra-realistic: those with a measured cross section only)
+  if (L.length < 2) return 0;
+  const d3 = W.d3; let n = 0;
+  for (let i = 0; i < L.length; i++) {
+    const a = L[i]; if (a.dead) continue;
+    for (let j = i + 1; j < L.length; j++) {
+      const b = L[j]; if (b.dead) continue;
+      const R = W.ultra ? Math.max(muScatReach(a.sp), muScatReach(b.sp)) : R_NN;
+      const rx = b._mx - a._mx, ry = b._my - a._my, rz = d3 ? b._mz - a._mz : 0;
+      if (Math.abs(rx) > 30 || Math.abs(ry) > 30 || Math.abs(rz) > 30) continue;
+      const dx = (b.x - b._mx) - (a.x - a._mx), dy = (b.y - b._my) - (a.y - a._my), dz = d3 ? (b.z - b._mz) - (a.z - a._mz) : 0, L2 = dx * dx + dy * dy + dz * dz;
+      let t = L2 > 0 ? -(rx * dx + ry * dy + rz * dz) / L2 : 0; const closing = t > 1; t = clamp(t, 0, 1);
+      if (closing || t <= 0) { if (a.mmId === b.id && t <= 0 && rx * rx + ry * ry + rz * rz > R * R) { a.mmId = 0; b.mmId = 0; } continue; }
+      const ex = rx + t * dx, ey = ry + t * dy, ez = rz + t * dz;
+      if (ex * ex + ey * ey + ez * ez >= R * R || (a.mmId === b.id && b.mmId === a.id)) continue;
+      a.mmId = b.id; b.mmId = a.id; // (one pass, one encounter)
+      const ma = a.m / PHYS.AMU_MEV, mb = b.m / PHYS.AMU_MEV, M = ma + mb, va = Math.sqrt(2 * Math.max(0, a.KE) / ma), vb = Math.sqrt(2 * Math.max(0, b.KE) / mb);
+      const A = [va * a.ux, va * a.uy, d3 ? va * (a.uz || 0) : 0], B = [vb * b.ux, vb * b.uy, d3 ? vb * (b.uz || 0) : 0];
+      const V = [0, 1, 2].map(k => (ma * A[k] + mb * B[k]) / M), w = Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]);
+      let c = rdir(); if (!d3) c = [c[0], c[1], 0];
+      const set = (o, v) => { const s = Math.hypot(v[0], v[1], v[2]), m = o.m / PHYS.AMU_MEV; o.KE = 0.5 * m * s * s; if (s > 0) { o.ux = v[0] / s; o.uy = v[1] / s; if (d3) o.uz = v[2] / s; } exoSpeed(o); };
+      set(a, [0, 1, 2].map(k => V[k] + c[k] * w * mb / M)); set(b, [0, 1, 2].map(k => V[k] - c[k] * w * ma / M));
+      W.count.muScat = (W.count.muScat || 0) + 1; n++;
+    }
+  }
+  return n;
+}
 /* Muons bound in heavier atoms: decay in orbit, or capture by the nucleus (μ⁻ + p → n + ν). */
 function muBoundTick(dt) {
   const clock = W.decayOn ? dt * PHYS.TU_S * W.warp : 0;
@@ -2612,6 +2649,22 @@ function exoSetVel(o, u, v) {
   if (v > 0) { o.ux = u[0] / v; o.uy = u[1] / v; if (W.d3) o.uz = u[2] / v; }
   exoSpeed(o);
 }
+/* The Push/Pull tool on what flies in W.exo (1.39.6; the owner: "the attract tool does not work on a few things, like
+   muonic atoms"): muonic atoms, muonium, positronium, pions, kaons, hyperons, the hypothetical ones. The same well as
+   the atoms' (toolForces: U = s·(d/R)² attracting, |s|·(1 − d/R)² repelling, the same for every particle), its force
+   over the step given to the momentum, relativistically (pc in eV: F·h·c). A beam's and one stopped in matter are left. */
+function exoPull(o, h) {
+  const t = W.tool; if (!t || t.type !== 'pull' || o.xb || o.stop || !(h > 0)) return;
+  const d3 = W.d3, dx = t.x - o.x, dy = t.y - o.y, dz = d3 ? (t.z || 0) - o.z : 0, d2 = dx * dx + dy * dy + dz * dz, R = t.R, R2 = R * R;
+  if (d2 > R2 || d2 < 1e-8) return;
+  const r = Math.sqrt(d2), U0 = Math.abs(t.s), F = t.s > 0 ? 2 * U0 * r / R2 : -2 * U0 * (1 - r / R) / R, k = F * h * PHYS.C / r;
+  const mc2 = o.m * MEV, K = Math.max(0, o.KE), pc = Math.sqrt(K * (K + 2 * mc2));
+  const px = pc * o.ux + k * dx, py = pc * o.uy + k * dy, pz = d3 ? pc * (o.uz || 0) + k * dz : 0, pm = Math.sqrt(px * px + py * py + pz * pz);
+  if (!(pm > 0)) return;
+  o.ux = px / pm; o.uy = py / pm; if (d3) o.uz = pz / pm;
+  o.KE = pm * pm / (Math.sqrt(pm * pm + mc2 * mc2) + mc2); // (√(p²c² + m²c⁴) − mc², without the cancellation)
+  exoSpeed(o);
+}
 function exoSpeed(o) { const g = 1 + o.KE / (o.m * MEV); o.gam = g; o.v = PHYS.C * Math.sqrt(Math.max(0, 1 - 1 / (g * g))); }
 /* Lab › Time › "Let the shortest-lived show" (W.minShow 1 or 2): a particle that would decay before it is seen (a
    resonance within a proton's width, a π⁰ or Σ⁰ within nanometres) is held until it has flown a few ångströms or a
@@ -2643,6 +2696,7 @@ function moveExos(dt, id0) {
     }
     const d = XP[o.sp], x0 = o.x, y0 = o.y;
     if (dec && exoHeld(o)) { dec = false; h = dt; o.wait = true; } // (held to be seen: it flies the whole step, and may decay in a later one)
+    if (W.tool && W.tool.active && !o.xb) exoPull(o, h); // (the Push/Pull tool, 1.39.6)
     if ((d.hypo || d.remnant) && !o.xb && W.wall !== 'open') { if (hypoFly(o, d, h)) continue; } // (kept in a closed box, in short steps, 1.39.1 item 105)
     else if (o.xb) { moveExoBeam(o, h); nXb++; } else flyExo(o, h);
     if (W.objs.length && !o.xb && !o._sub && objExo(o, x0, y0)) continue; // (placed objects: props.js)
@@ -2893,6 +2947,7 @@ function moveExos3(dt, id0) {
     const d = XP[o.sp];
     if (dec && exoHeld(o)) { dec = false; h = dt; o.wait = true; }
     if (o.stop) h = 0; // (at rest: it waits for its decay)
+    if (W.tool && W.tool.active && !o.xb && h > 0) exoPull(o, h); // (the Push/Pull tool, 1.39.6)
     const x0 = o.x, y0 = o.y, z0 = o.z;
     if (o.xb) nXb++;
     if ((d.hypo || d.remnant) && !o.xb && W.wall !== 'open') { if (hypoFly(o, d, h)) continue; } // (kept in a closed box, in short steps, 1.39.1 item 105)

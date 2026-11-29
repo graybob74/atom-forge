@@ -971,6 +971,37 @@ PARTS.clearprod = async (page, check) => { // (1.39.6: Clear chamber in the coll
   const ok = ['linear', 'ring', 'fixed'].every(k => out[k].before.prod > 0 && out[k].after.prod === 0 && out[k].after.beams === out[k].before.beams && out[k].after.tgt === out[k].before.tgt && out[k].kept) && out.fixed.before.tgt > 0 && out.page.had && out.page.btn && out.page.still && out.page.left === 0;
   check(ok, `1.39.6 Clear chamber (the collider panel): the products go (linear ${out.linear.n}, ring ${out.ring.n}, fixed target ${out.fixed.n}, with light and tracks), the collider, its beams, its target and the list of what was made stay`, '1.39.6 clearprod: ' + JSON.stringify(out));
 };
+PARTS.exoatoms = async (page, check) => { // (1.39.6: exotic atoms: the Push/Pull tool, meeting each other, their nucleus's colour, their orbits' clock, shells view)
+  const out = {};
+  for (const d3 of [false, true]) {
+    const X = load('all', { seed: 2 }), W = X.W; X.PRESETS[d3 ? 'd3empty' : 'empty'].build(); W.T = 0; W.gamma = 0; W.decayOn = false;
+    const z = (o) => { if (d3) { o.z = 0; o.uz = 0; } return o; };
+    const a = z(X.addExo('muP', -3, 0.05, 20, 1, 0)), b = z(X.addExo('muD', 3, -0.05, 20, -1, 0)), c = z(X.addExo('oPs', -3, 6, 5, 1, 0)), e = z(X.addExo('Mu', 3, 6.05, 5, -1, 0));
+    const K0 = a.KE + b.KE + c.KE + e.KE, n0 = W.count.muScat || 0;
+    for (let i = 0; i < 3000 && (W.count.muScat || 0) - n0 < 2; i++) X.step(0.002);
+    const r = { meets: (W.count.muScat || 0) - n0, dK: +(a.KE + b.KE + c.KE + e.KE - K0).toExponential(1) };
+    const Y = load('all', { seed: 2 }), V = Y.W; Y.PRESETS[d3 ? 'd3empty' : 'empty'].build(); V.T = 0; V.decayOn = false;
+    const m = z(Y.addExo('muP', 4, 0, 0, 1, 0)), ps = z(Y.addExo('oPs', -4, 0, 0, 1, 0));
+    V.tool = { active: true, type: 'pull', x: 0, y: 0, z: 0, R: 12, s: 100 }; for (let i = 0; i < 200; i++) Y.step(0.002);
+    r.pull = { mu: +m.KE.toFixed(3), muIn: m.ux < 0, ps: +ps.KE.toFixed(3), psIn: ps.ux > 0 };
+    out[d3 ? 'd3' : 'flat'] = r;
+  }
+  let own = null; if (!page) { const { openPage } = require('./browser'); own = await openPage({ viewport: { width: 1000, height: 700 }, settle: 800 }); page = own.page; }
+  out.page = await page.evaluate(async () => {
+    const w = (ms) => new Promise(r => setTimeout(r, ms)); loadPreset('empty'); setRunning(false); W.decayOn = false;
+    addExo('muP', 0, 0, 0, 1, 0); const C = addAtom('C', 5, 0, { T: 0 }); C.muB = { m: 0, Eb: 1, sp: 'pi-', n: 1, zx: 1, n0: 1 };
+    R.cx = 0; R.cy = 0; zoomAt(w2sx(0), w2sy(0), 5); R.view.bohr = 'auto'; W.dirty++; await w(400);
+    const n0 = nucleusSprite; let pz = 0; nucleusSprite = function (Z, N, ...r) { if (Z === 1 && N === 0) pz++; return n0.call(this, Z, N, ...r); }; W.dirty++; await w(300); nucleusSprite = n0; const px = [pz];
+    const o0 = muOrbit; let calls = 0; muOrbit = function (...a) { calls++; return o0.apply(this, a); };
+    R.view.bohr = 'on'; R.cx = 5; W.dirty++; await w(400); muOrbit = o0; R.view.bohr = 'auto';
+    const src = exoAtomPic.toString() + exoInside.toString() + o0.toString();
+    loadPreset('empty'); return { px, shellCalls: calls, rtClock: /W\.rt \* [46]/.test(src), atClock: /W\.at \* 6/.test(src) };
+  });
+  if (own) { if (own.errors.length) check(false, '', '1.39.6 exoatoms page errors: ' + own.errors.join(' | ')); await own.browser.close(); }
+  const ok = ['flat', 'd3'].every(k => out[k].meets >= 2 && Math.abs(out[k].dK) < 1e-9 && out[k].pull.mu > 0.5 && out[k].pull.muIn && out[k].pull.ps > 0.5 && out[k].pull.psIn) &&
+    out.page.px[0] > 0 && out.page.shellCalls > 0 && !out.page.rtClock && out.page.atClock;
+  check(ok, `1.39.6 exotic atoms: μp and μd, o-Ps and muonium bounce off each other (kinetic energy kept to ${out.flat.dK} eV flat, ${out.d3.dK} in 3-D); the Attract tool pulls them in (μp ${out.flat.pull.mu} eV, o-Ps ${out.flat.pull.ps} eV); μp's middle a red proton, not green; a pionic atom's orbit in the shells view; the orbits on the simulation's clock`, '1.39.6 exoatoms: ' + JSON.stringify(out));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

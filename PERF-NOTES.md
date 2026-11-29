@@ -2127,6 +2127,25 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   pictures. The machine, its beams and target, and the lists of what was made, stay. Measured: a 1 GeV p p̄ linear
   collider 38 products removed, its 8 beam particles kept, collisions going on after; a 2 GeV e⁺e⁻ ring 400 photons
   and the tracks; a fixed-target ring 10 products, its target kept. Check: f_139 `clearprod`.
+- **Exotic atoms, five fixes** (the owner, on muonic atoms, then "check if everything i described also happens with other
+  negative … particles"):
+  - The Push/Pull tool acted only on atoms and free electrons. Everything flying in W.exo (muonic hydrogen, (μα)⁺,
+    antiprotonic helium, protonium, pionium, true muonium, positronium, muonium, pions, kaons, hyperons, hypotheticals)
+    now feels the same well (`exoPull`: its force over the step added to the momentum, relativistically); beams and
+    particles stopped in matter are left. Pionic, kaonic and antiprotonic heavy atoms are store atoms and felt it before.
+    Measured: a μp at rest 4 Å from a 100 eV well's centre gains 2.0 eV toward it in 0.4 tu, an o-Ps 9.9 eV.
+  - Muonic hydrogen's middle was a ball in the atom's own green-cyan; it is now its nucleus (a red proton, a deuteron's
+    or triton's nucleons; (μα)⁺ an α).
+  - The neutral exotic atoms never met each other. Now (`muAtomMeet`, paths' closest approach) an elastic bounce,
+    isotropic in the centre of mass, at the reach every neutral meets a nucleus with in normal play (0.35 Å);
+    ultra-realistic: only μp, μd, μt, at their measured cross sections on hydrogen (μ-atom on μ-atom is not measured).
+    Kinetic energy kept to 2·10⁻¹⁴ eV.
+  - The muon's orbit (and positronium's, protonium's) went round on the watching clock, so it did not slow with the
+    simulation as the electrons' do; now on the pictures' clock (W.at).
+  - In the shells view a bound muon, pion, kaon or antiproton did not show (only the particle view drew it); it shows
+    now, flat and 3-D, each in its own colour (all were drawn as the muon before).
+  Not there: antimatter's exotic atoms (μ⁺, π⁺, K⁺ or p caught by an antinucleus); slow charged particles in flight
+  pulled by the charges around them. Check: f_139 `exoatoms`.
 - **Bug fix: π-stacking in 3-D hung on H₂.** `ringType` asked a hydrogen's partner whether it was a ring carbon, and an
   H₂'s partner is the other hydrogen, which asked back: the stack overflowed (found turning Maximum realism on in 3-D
   with two H₂). It asks only a carbon now. Check: f_139 `ringh2`.

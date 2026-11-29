@@ -9149,10 +9149,12 @@ function stepPlain(dt) {
   _nRadLast = nRad; _fmNext = W.nextId;
   rpMark(3);
   if (RP.exm) exoMark(); // (unstable particles meet each other, 1.27 feature 24: hep.js exoMeet)
+  else if (W.exo.length > 1) muAtomMark(); // (muonic atoms meet each other in any case, 1.39.6)
   const tX = _profOn ? performance.now() : 0;
   const nXb = moveExos(dt, id0) || 0;
   if (_profOn) PROF.exo += performance.now() - tX; // (the unstable particles' flight, inside 'walls': the benchmark names it, 1.39.1)
   if (RP.exm) exoMeet();
+  if (W.exo.length > 1) muAtomMeet(); // (1.39.6)
   if (W.nmr) nmrTick(dt); // (nuclear spins after an NMR pulse turn in the field, Realistic particles 6, 1.27: hep.js)
   if (nRad + nXb >= 2) beamCollisions(id0);
   if (W.collider) { rampRing(); if (W.step % 16 === 0) colliderRefill(); }
