@@ -180,7 +180,7 @@ PARTS.flow = async (page, check, say) => {
     const o = X.addExo('mu-', -W.box.w / 2 + 2, 0.3, 1500, 1, 0, undefined, 0, 0), E0 = books(X), l0 = W.log.length;
     let s = 0; for (; s < 600 && !o.dead; s++) go(X, 1);
     const t = W.log.slice(l0).map(l => l.text).find(x => /^Muonic atom/.test(x)) || '';
-    r[k + seed] = { caught: !!t, KE: +o.KE.toFixed(1), books: +(books(X) - E0).toFixed(3), steps: s };
+    r[k + seed] = { caught: !!t, KE: +(o.KE + (o._xq ? o.U || 0 : 0)).toFixed(1), books: +(books(X) - E0).toFixed(3), steps: s }; // (1.40.1 item 125: caught by its energy with the pull of the ions round it, below 30 eV)
   }
   check(Object.values(r).every(v => v.caught && v.KE < 30) && Math.abs(r.water3d1.books) < 1 && Math.abs(r.water3d2.books) < 1, `1.27 realistic particles: a 1.5 keV muon in liquid water slows to its capture below 30 eV (flat and 3-D); 3-D books ${r.water3d1.books}, ${r.water3d2.books} eV over the run`, 'rp1 flow: ' + JSON.stringify(r));
 };

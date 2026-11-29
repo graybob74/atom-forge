@@ -2035,6 +2035,58 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
 
 ## 1.40.1 (not yet released)
 
+- **Any negative particle that can orbit a nucleus does, pulled in by its charge** (item 125, the owner: "Build it all",
+  2026-11-29; a physics-model change). With Realistic particles → exotic atoms on (`RP.exo`):
+  * The pull (hep.js `xq…`). An unstable particle in flight, charged, slower than 200 eV of motion and pull together
+    (`XQ_EMAX`), not a beam's, not at rest, not a resonance, pulls and is pulled by every net charge among the atoms
+    (ions, bare nuclei, free electrons and positrons; partial charges not, as free electrons see none: `qx`) and by
+    the others of its kind. Shifted-force Coulomb, nothing at the 6 Å cutoff (a force that stopped short there kicked
+    the atoms at each crossing: 0.002 to 0.004 eV each); softened 0.01 Å² with a bare nucleus, 0.04 Å² with a lepton or
+    another of them; an ion with electrons spread through its 2 Å cloud as the game's bare nuclei meet ions
+    (`smearV`): as a point it kicked an ion's nucleus by hundreds of eV/Å as a muon went through its cloud, and a muon
+    in water then left the books 27 eV off. Its energy is in `totalEnergy` (`xqEnergy`); the atoms feel it in the
+    force pass, free leptons on every inner step (`xqForcesLep`); each flies in Verlet steps short for the nearest
+    charge, through the pull of everything where it is (`xqFly`), its energy in that still field kept exactly (Verlet's
+    own error, (step/r)² of it, 0.15 eV a pass at a bare nucleus, made good on its speed); then the atoms' pull is
+    brought up to where it went (`xqRefresh`: without it the next opening kick pushed with a pull from where it had
+    been). Steps: the step chooser keeps a pulled particle's move under a tenth of its distance to the nearest charge
+    and an atom's or lepton's near it under a few hundredths (`xqDt`, `_xqNdt`, `_xqLdt`). The books by phases
+    (`xqSnap`, `xqMark`, `xqClose`): to the end of the atoms' motion the pull changes by that motion (its forces pay)
+    and by charges changed inside it (an electron's inner step ionizing an atom: booked); after it every change is an
+    event's except each flight's own share; a capture takes its pull into its cascade (`xqTake`), a wall bounce pays its
+    jump from the motion (`xqWallFix`).
+  * Capture by energy: within 1.5 Å, motion and pull together below 30 eV (it was the motion alone below 30 eV) by an
+    atom with electrons (Auger). A bare nucleus has none to take the energy: it keeps a particle already bound to it
+    alone (a third particle took the energy) or, at Kramers's rate (`xaRadCap`: 1.1×10⁻²² cm² for a 10 eV μ⁻ at O⁸⁺,
+    one pass in about seven million), by giving it off as light, into the orbit it lands in; otherwise it swings past:
+    20 muons fired at 10 eV past O⁸⁺, as close as 0.005 Å, none caught, books 6×10⁻⁶ eV.
+  * More species: Σ⁻, Ξ⁻, Ω⁻ caught into atoms (`Σ-hyperonic atom: Σ⁻ caught by O²⁺`), cascade, then absorbed as before
+    (hStop) from their last orbit: Σ⁻'s where the antiproton's is (its measured lines end there), Ξ⁻ 1.06 and Ω⁻ 1.2
+    times further out (not measured: scaled by √m). Their antiparticles by antiatoms, mirrored (`XA_CC`). τ⁻ is pulled
+    but not caught (0.29 ps); resonances not pulled. The antiproton stays an atom of the game as since 1.27.
+  * Several muons in one atom (`muSum`, `muList`, `p.muB.mus`): shells as electrons fill them, two in 1s, eight in n = 2,
+    eighteen in n = 3, each bound by its shell's level with the nucleus less the muons inside it and 0.30 (1s) or 0.35
+    of those beside it (Slater's screening, the same law at the muons' scale: not measured for muons); while the
+    electrons still see a charge of at least 1 (the chemistry needs an element) and the atom's charge stays at least −1.
+    Each lowers the charge seen by one (`zx`); labels `μ₇¹⁶O⁺`. They go one at a time (`muOneTick`): each decays or is
+    taken by the nucleus at lc/n³ (its shell's density at the nucleus); after a capture the rest go with the heaviest
+    piece (`muCarry`, their bindings in the new nucleus). The mirror: μ⁺ round antinuclei.
+  * Eight μ⁻ put down at rest 2.5 to 4.5 Å round a bare O⁸⁺ (the owner's test), 30 tu: 6, 5, 6, 6 bound (seeds 1 to 4,
+    flat), 7, 6, 6 in 3-D; on a 2 Å ring, 7 (the most: two in 1s, five in n = 2, the first bound by 178 keV, the second
+    165, then 25 down to 15 keV), the eighth free beside a μ₇O⁺. Books over these runs within 7×10⁻⁶ eV; a muon
+    falling into O⁶⁺ or O⁸⁺ 1×10⁻⁵; μ⁻ with a free electron 0.006 eV, with a positron 0.02 (3-D head-on, to 0.008 Å:
+    0.25, the positron's own inner steps). Muons decaying one at a time from μ₇O: 6×10⁻⁶ eV.
+  * Shown: each muon on its shell's ring (particle and shells views, flat and 3-D, `muOrbit`); Inspect lists them, shell
+    by shell, each binding; copy, saves (`xm`: the antiatoms' μ⁺ now kept too, it was read back as μ⁻) and undo keep
+    them.
+  * Cost: the pull's functions 60 ms of 21.9 s in 3-D water with eight slow muons (0.3%); runs with several bound to a
+    bare nucleus take about twice the steps (2,414 against 1,020 over 30 tu). A μ⁺ in a world with any antimatter now
+    stays in flight (it became one of the atoms only beyond 4 Å of an antiatom before, and one that wandered off was never
+    caught). The 1.27 water test (`f_rp1` flow) checks capture by motion and pull below 30 eV; its 3-D books 0.09 eV.
+  Checks: `f_139` `xqpull`, `xqmany`, `xqpage`. Tests run: `f_139` (new parts and the exotic-atom ones), `f_rp1` (its
+  known store miss only), `f_rp2`, `f_swx`, `f_127x`, `f_ew`, `f_hep126`, `f_fix10`, `f_fix16`, `f_fix17`, `f_125n`,
+  `f_1371`, `f_138`, `f_bug126e`; `f_1281`, `f_124`, `f_feat1` fail as on main (the same one check each).
+
 - **Maximum realism: g-xTB past the exact method's limit** (the owner, 2026-11-28, asked whether g-xTB should take
   over from GFN2-xTB there: "yes"). Maximum realism solves a cluster of up to 10 electrons (H to Ne) exactly and
   handed anything bigger to GFN2-xTB; it now hands it to g-xTB (`boQmPast(6)`, set with the switch; `xqGx()` in
@@ -5536,7 +5588,7 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
    positive particle be attracted to any negative particle and vice versa? i tried to spawn 8 muons around an oxygen
    nucleus and they didn't fly to it and orbit it"; then: "change that for every particle. make atoms able to be orbited
    by any negative particle they technically could be orbited by, if that's realistic"; written up in the main chat as
-   its item 123, pasted here 2026-11-29). Waits for "build it"; a physics-model change. Already built (1.40.0, items 123
+   its item 123, pasted here 2026-11-29). Built in 1.40.1 (the owner: "Build it all", 2026-11-29): see that section. Already built (1.40.0, items 123
    and 124 above): a slow μ⁺ joins the atoms as a bare μ⁺ and feels every charge (muonium from a free electron); a μ⁺,
    π⁺ or K⁺ is caught by an antiatom (one per antiatom), with antimatter's catalysed fusion and antihypernuclei.
    What the game does now (measured in the Node harness, 400 steps): eight μ⁻ placed as the Particle tool places them

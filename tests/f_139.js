@@ -1268,6 +1268,92 @@ PARTS.bolink = async (page, check) => { // (1.40.1 bug fix: one bond-order thres
     const f = (n) => { const t = Math.min(1, Math.max(0, (n - 0.3) / 0.2)); return t * t * (3 - 2 * t); }; r.smooth = Math.max(...[0.29, 0.3, 0.31, 0.35, 0.4, 0.45, 0.5].map((n, i, a) => i ? Math.abs(f(n) - f(a[i - 1])) : 0)) <= 0.5 && f(0.3) === 0 && f(0.5) === 1; }
   check(r.drawn === r.links && r.allIn && r.weakest >= 0.4 && r.smooth, `1.40.1 under quantum bonds, a zinc–carbon cluster: the ${r.drawn} lines drawn at least half are the ${r.links} bonds its molecule (${r.formula}) is made of (drawn from 0.15, joined from 0.5 before: a zinc drawn bonded was left out); lines fade in from order 0.3 to 0.5 instead of popping`, '1.40.1 bolink: ' + JSON.stringify(r));
 };
+PARTS.xqpull = async (page, check) => { // (1.40.1 item 125: slow charged unstable particles pulled by every charge; capture by energy; a bare nucleus catches only what is bound to it)
+  const books = (X) => X.totalEnergy().total - X.W.ledger.nuc + X.W.ledger.bath;
+  const mk = (seed, d3) => { const X = load('all', { seed }), W = X.W; X.PRESETS.empty.build(); if (d3) { X.setBox(20, 20); X.world3d(20); } W.T = 0; W.gamma = 0; W.decayOn = false; X.RP.exo = true; X.RP.mu = true; return X; };
+  const r = {};
+  for (const d3 of [false, true]) { // a μ⁻ at rest 3 Å from O⁶⁺ falls in and is caught; one 3 Å from a bare O⁸⁺ falls in, bound to it alone, and is caught too
+    for (const ne of [2, 0]) {
+      const X = mk(3, d3), W = X.W, tg = X.addNuc(8, 8, ne, 0, 0), o = X.addExo('mu-', 3, 0, 0.03, 0, 1); X.forcesNoEvents();
+      const E0 = books(X); let worst = 0; for (let i = 0; i < 3000 && !o.dead; i++) { W.dt = X.chooseDt(); X.step(W.dt); worst = Math.max(worst, Math.abs(books(X) - E0)); }
+      r[(d3 ? '3d' : 'flat') + ne] = { caught: X.muCount(tg) === 1, worst: +worst.toExponential(1), t: +W.t.toFixed(2) };
+    }
+  }
+  { // 10 eV muons fired past a bare O⁸⁺ swing past (nothing takes their energy), however close they come
+    let caught = 0, worst = 0, close = 9;
+    for (let s = 1; s <= 8; s++) { const X = mk(s), W = X.W, tg = X.addNuc(8, 8, 0, 0, 0), o = X.addExo('mu-', -5.9, (s - 4.5) * 0.05, 10, 1, 0); X.forcesNoEvents(); const E0 = books(X);
+      for (let i = 0; i < 3000 && !o.dead && Math.abs(o.x) < 8; i++) { W.dt = X.chooseDt(); X.step(W.dt); worst = Math.max(worst, Math.abs(books(X) - E0)); if (!o.dead) close = Math.min(close, Math.hypot(o.x, o.y)); }
+      if (X.muCount(tg)) caught++; }
+    r.past = { caught, worst: +worst.toExponential(1), close: +close.toFixed(3) };
+  }
+  { // a μ⁻ and a positron pull each other, a μ⁻ and an electron push apart; the books
+    const one = (kind) => { const X = mk(4), W = X.W, o = X.addExo('mu-', 0, 0, 0.05, 0, 1), e = X.addLepton(X[kind], 2, 0.3, 0, 0); X.forcesNoEvents(); const E0 = books(X), d0 = 2.02; let worst = 0, dmin = 9, dmax = 0;
+      for (let i = 0; i < 200; i++) { W.dt = X.chooseDt(); X.step(W.dt); worst = Math.max(worst, Math.abs(books(X) - E0)); if (!e.dead) { const d = Math.hypot(e.x - o.x, e.y - o.y); dmin = Math.min(dmin, d); dmax = Math.max(dmax, d); } }
+      return { worst: +worst.toExponential(1), dmin: +dmin.toFixed(2), dmax: +dmax.toFixed(1) }; };
+    r.ep = one('POS'); r.em = one('ELEC');
+  }
+  const ok = ['flat2', 'flat0', '3d2', '3d0'].every(k => r[k].caught && r[k].worst < 1e-3) && r.past.caught === 0 && r.past.worst < 1e-3 && r.past.close < 0.1 && r.ep.dmin < 1 && r.ep.worst < 0.1 && r.em.dmin > 1.9 && r.em.dmax > 5 && r.em.worst < 0.05;
+  check(ok, `1.40.1 item 125: a slow μ⁻ is pulled in by an ion (O⁶⁺, caught in ${r.flat2.t} tu) and by a bare O⁸⁺ (bound to it, caught), flat and 3-D, the books kept to ${Math.max(r.flat2.worst, r.flat0.worst, r['3d2'].worst, r['3d0'].worst)} eV; 10 eV muons swing past a bare nucleus (${r.past.caught} of 8 caught, as close as ${r.past.close} Å); a μ⁻ pulls a positron to ${r.ep.dmin} Å and pushes an electron away (books ${r.ep.worst}, ${r.em.worst} eV)`, '1.40.1 xqpull: ' + JSON.stringify(r));
+};
+PARTS.xqmany = async (page, check) => { // (1.40.1 item 125: several muons in one atom, by shells; one at a time they go; the antimatter mirror; the hyperons)
+  const books = (X) => X.totalEnergy().total - X.W.ledger.nuc + X.W.ledger.bath;
+  const chg = (X) => { const W = X.W; let q = (W.ledger.qOut || 0) + (W.ledger.qWall || 0) + (W.ledger.qObj || 0); for (const p of W.parts) if (!p.dead) q += p.q; for (const o of W.exo) if (!o.dead) q += o.q; return Math.round(q * 1e6) / 1e6; };
+  const mk = (seed, d3) => { const X = load('all', { seed }), W = X.W; X.PRESETS.empty.build(); if (d3) { X.setBox(20, 20); X.world3d(20); } W.T = 0; W.gamma = 0; W.decayOn = false; X.RP.exo = true; X.RP.mu = true; return X; };
+  const r = {};
+  for (const [lab, sp, anti, d3] of [['mu', 'mu-', false, false], ['mu3', 'mu-', false, true], ['anti', 'mu+', true, false]]) { // eight round O⁸⁺ (and μ⁺ round Ō⁸⁻)
+    const X = mk(5, d3), W = X.W, tg = X.addNuc(8, 8, 0, 0, 0, 0, 0, anti);
+    for (let i = 0; i < 8; i++) { const a = 2 * Math.PI * i / 8, o = X.addExo(sp, 2 * Math.cos(a), 2 * Math.sin(a), 0.03, -Math.sin(a), Math.cos(a)); if (d3) o.z = 0.3 * Math.sin(3 * a); }
+    X.forcesNoEvents(); const E0 = books(X), Q0 = chg(X); let worst = 0;
+    for (let i = 0; i < 400; i++) { W.dt = X.chooseDt(); X.step(W.dt); worst = Math.max(worst, Math.abs(books(X) - E0)); }
+    const B = tg.muB, k = X.muCount(tg), sh = B ? B.mus.map(u => u.n).join('') : '';
+    const o = { k, q: tg.q, sh, Eb1: B ? Math.round(B.mus[0].Eb) : 0, Eb2: B && B.mus[1] ? Math.round(B.mus[1].Eb) : 0, lab: X.speciesLabel(tg), worst: +worst.toExponential(1), q0: chg(X) === Q0 };
+    if (lab === 'mu') { // then they go, one at a time
+      W.decayOn = true; W.warp = 3e6; const E1 = books(X); let w2 = 0, seen = new Set();
+      for (let i = 0; i < 3000 && X.muCount(tg) > 2; i++) { W.dt = X.chooseDt(); X.step(W.dt); w2 = Math.max(w2, Math.abs(books(X) - E1)); for (const e of W.events) seen.add(e.text); }
+      const atom = W.parts.find(p => !p.dead && p.muB); o.left = atom ? X.muCount(atom) : 0; o.w2 = +w2.toExponential(1); o.ev = [...seen].filter(t => /decays|capture/.test(t)).slice(0, 2).join(' | ');
+    }
+    r[lab] = o;
+  }
+  { // Σ⁻ and Ξ⁻ pulled in by an ion and caught, then absorbed; Σ̄⁺ by an antiion
+    for (const [sp, anti] of [['Sig-', false], ['Xi-', false], ['Sigb+', true]]) {
+      const X = mk(4), W = X.W, tg = X.addNuc(8, 8, 6, 0, 0, 0, 0, anti), o = X.addExo(sp, 3.2, 0, 0.05, 0, 1); X.forcesNoEvents(); const E0 = books(X), Q0 = chg(X); let worst = 0; const evs = new Set();
+      for (let i = 0; i < 400 && !o.dead; i++) { W.dt = X.chooseDt(); X.step(W.dt); worst = Math.max(worst, Math.abs(books(X) - E0)); for (const e of W.events) evs.add(e.text); }
+      r[sp] = { caught: [...evs].some(t => /hyperonic atom/.test(t)), worst: +worst.toExponential(1), q: chg(X) === Q0, txt: [...evs].join(' | ').slice(0, 90) };
+    }
+  }
+  const M = r.mu, ok = M.k === 7 && M.q === 1 && M.sh === '1122222' && M.Eb1 > 1.7e5 && M.Eb2 < M.Eb1 && /μ₇¹⁶O⁺/.test(M.lab) && M.worst < 1e-3 && M.q0 && M.left <= 2 && M.w2 < 1e-3 && /decays|capture/.test(M.ev) &&
+    r.mu3.k >= 6 && r.mu3.worst < 1e-3 && r.anti.k >= 6 && r.anti.worst < 1e-3 && r.anti.q0 && ['Sig-', 'Xi-', 'Sigb+'].every(k => r[k].caught && r[k].q && r[k].worst < 0.05);
+  check(ok, `1.40.1 item 125: eight slow μ⁻ round a bare O⁸⁺: ${M.k} bind (two in 1s, ${M.k - 2} in n = 2; the first by ${(M.Eb1 / 1e3).toFixed(0)} keV, the second ${(M.Eb2 / 1e3).toFixed(0)}), ${M.lab}, the 8th left free; 3-D ${r.mu3.k}, μ⁺ round anti-oxygen ${r.anti.k}; then one at a time they decay or are captured (${M.left} left), the books to ${Math.max(M.worst, M.w2, r.mu3.worst, r.anti.worst)} eV; Σ⁻, Ξ⁻ and Σ̄⁺ pulled in, caught and absorbed`, '1.40.1 xqmany: ' + JSON.stringify(r));
+};
+PARTS.xqpage = async (page, check) => { // (1.40.1 item 125: an atom holding seven muons in Inspect, in a save, a paste and undo, drawn in the particle and shells views, flat and 3-D)
+  let own = null; if (!page) { const { openPage } = require('./browser'); own = await openPage({ viewport: { width: 1100, height: 760 }, settle: 800 }); page = own.page; }
+  const out = {};
+  for (const d3 of [false, true]) {
+    out[d3 ? 'd3' : 'flat'] = await page.evaluate(async (d3) => {
+      const w = (ms) => new Promise(r => setTimeout(r, ms));
+      document.querySelectorAll('.modal').forEach(m => { m.hidden = true; });
+      setSetting('rpExo', true); loadPreset(d3 ? 'd3empty' : 'empty'); setRunning(false); W.decayOn = false; W.T = 0; W.gamma = 0;
+      const c = addNuc(8, 8, 0, 0, 0); if (d3) c.z = 0;
+      for (let i = 0; i < 8; i++) { const a = 2 * Math.PI * i / 8, o = addExo('mu-', 2 * Math.cos(a), 2 * Math.sin(a), 0.03, -Math.sin(a), Math.cos(a), undefined, 0, 0); }
+      forcesNoEvents(); W.fSpawn = W.spawned;
+      for (let i = 0; i < 300; i++) { W.dt = chooseDt(); step(W.dt); }
+      const sig = () => W.parts.filter(p => !p.dead && p.muB).map(p => `${p.Z}:${p.muB.zx}:${Math.round(p.muB.Eb)}:${(p.muB.mus || []).map(u => u.n).join('')}:${p.q}`).join(' ');
+      const o = { s0: sig() };
+      R.sel = c; showTab('inspect', true); renderInspect(); const t = $('tp-inspect').textContent.replace(/\s+/g, ' ');
+      o.inspect = /7 μ⁻ in orbit: 2 in n = 1, 5 in n = 2/.test(t) && /Muons/.test(t) && /7th/.test(t) && /hydrogen/.test(t);
+      R.msel = new Set([c]); copySelection(); pasteClip(-4, -3, 0); o.pasted = sig();
+      worldFromJSON(JSON.parse(JSON.stringify(worldToJSON()))); o.saved = sig();
+      undoMark('Place'); addAtom('H', 6, -5); undoStep(-1); o.undo = sig();
+      let err = '', calls = 0; const o0 = muOrbit; muOrbit = (...a) => { if (a[1] && a[1].muB && a[1].muB.zx === 7) calls++; return o0(...a); };
+      try { const q = W.parts.find(p => !p.dead && p.muB); R.cx = q.x; R.cy = q.y; if (!d3) zoomAt(w2sx(q.x), w2sy(q.y), 5); else { Object.assign(R.cam3, { tx: q.x, ty: q.y, tz: q.z || 0, dist: 4 }); cam3Update(); } for (const v of ['nuc', 'on', 'auto']) { R.view.bohr = v; W.dirty++; await w(300); } } catch (e) { err = e.message; }
+      muOrbit = o0; R.view.bohr = 'auto'; o.err = err; o.drawn = calls;
+      return o;
+    }, d3);
+  }
+  if (own) { if (own.errors.length) check(false, '', '1.40.1 xqpage page errors: ' + own.errors.join(' | ')); await own.browser.close(); }
+  const okA = (r) => /^8:7:\d+:1122222:1$/.test(r.s0) && r.inspect && r.pasted === r.s0 + ' ' + r.s0 && r.saved === r.pasted && r.undo === r.pasted && !r.err && r.drawn > 0;
+  check(okA(out.flat) && okA(out.d3), `1.40.1 item 125: seven muons in one oxygen (${out.flat.s0}) in Inspect (shell by shell, each muon's binding), copied, saved and undone with every muon, drawn in both views, flat and 3-D`, '1.40.1 xqpage: ' + JSON.stringify(out));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

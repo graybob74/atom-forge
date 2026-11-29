@@ -3181,7 +3181,8 @@ function atomMass(p) {
    a muon bound inside them (p.muB.zx), so muonic carbon is to the outside an atom of charge 5 and takes boron's table
    entries (valence, bonds, size, electronegativity, ionization energies). Without zx it is Z: every atom as before. */
 const zChem = (p) => (p.muB && p.muB.zx ? p.Z - p.muB.zx : p.Z);
-const elSym = (p) => (p.muB && p.muB.zx ? 'μ' + ELEMENTS[p.Z].sym : p.el.sym); // (its symbol: the nucleus's, marked, though p.el is the element its electrons see)
+const muPre = (p) => 'μ' + (p.muB.zx > 1 ? String(p.muB.zx).replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[d]) : ''); // (μ, or μ₇ for seven: 1.40.1)
+const elSym = (p) => (p.muB && p.muB.zx ? muPre(p) + ELEMENTS[p.Z].sym : p.el.sym); // (its symbol: the nucleus's, marked, though p.el is the element its electrons see)
 function refresh(p) {
   if (p.k !== NUC) return;
   W.dirty++;
@@ -3952,6 +3953,7 @@ function speciesLabel(p) {
   if (p.Z === 0) return 'n';
   if (linked(p)) return isoFormula(molecule(p));
   if (p.mu) return p.ne === 0 ? 'μ⁺' : 'Mu' + (p.q ? sup((Math.abs(p.q) > 1 ? Math.abs(p.q) : '') + (p.q > 0 ? '+' : '-')) : ''); // (1.12: muonium, Mu⁻ muonide; bare, a μ⁺)
+  if (p.ne === 0 && p.muB && p.muB.zx) return muPre(p) + (p.anti ? nucSymA(p.Z, p.N, true) : nucSym(p.Z, p.N)) + (p.q ? sup((Math.abs(p.q) > 1 ? Math.abs(p.q) : '') + (p.q > 0 ? '+' : '-')) : ''); // (a bare nucleus holding muons: their count and the charge left, 1.40.1)
   if (p.anti && p.ne === 0) return p.Z === 1 && p.N === 0 ? 'p̄' : nucSymA(p.Z, p.N, true) + sup((p.Z > 1 ? p.Z : '') + '-');
   if (p.ne === 0) {
     if (p.Z === 1 && p.N === 0) return 'p⁺';
@@ -6055,6 +6057,7 @@ function computeForces1() {
   }
   if (W.objs.length) objForces(mdI, nmd); // (placed objects: soft walls on the atoms' edges, props.js)
   toolForces();
+  if (W.exo.length && RP.exo) xqForcesNuc(); // (slow charged unstable particles pull the atoms, 1.40.1: hep.js)
   leptonExtras(true);
   if (WAVE.n) waveForces(true); // (Experimental: electrons as waves, 1.15)
   if (_profOn) _tAfter += performance.now() - tp;
@@ -6116,6 +6119,7 @@ function leptonExtras(total) {
   const hasE = hasEfield();
   const t = W.tool, pull = t && t.active && t.type === 'pull', g = W.grab, gp = g && g.p && g.p.k !== NUC && !g.p.dead ? g.p.i : -1;
   const mdLI = _mdLI, nL = _nmdL, DEAD = S.dead, FAST = S.fast, RAD = S.rad, Q = S.q, X = S.x, Y = S.y, VX = S.vx, VY = S.vy, M = S.m, GX = S.gx, GY = S.gy, FX = S.fx, FY = S.fy, OBJ = S.obj;
+  if (W.exo.length && RP.exo) xqForcesLep(total); // (slow charged unstable particles pull the free leptons, 1.40.1: hep.js)
   if (!hasE && !pull && gp < 0) return; // (nothing to add)
   if (W.d3) { leptonExtras3(total, t, pull, g, gp, hasE); return; }
   for (let q = 0; q < nL; q++) {
@@ -10452,6 +10456,8 @@ function chooseDt() {
   if (zoned) for (const s of W.sources) if (s.count > 0 && s.rate > 0) dt = Math.min(dt, 0.9 / s.rate); // (an injector sends in one particle a step)
   if (_stiff > 0) dt = Math.min(dt, 0.15 / Math.sqrt(_stiff));
   if (_mdL.length) dt = Math.min(dt, KMAX * innerDt());
+  if (RP.exo) for (const o of W.exo) if (o._xq && !o.dead) dt = Math.min(dt, xqDt(o)); // (slow charged ones near a charge, 1.40.1)
+  if (RP.exo && _xqNdt < dt) dt = _xqNdt; // (an atom falling toward one, 1.40.1)
   for (const o of W.exo) if (!o.dead && o.v > 0 && !hypoKept(o)) dt = Math.min(dt, (o.xb && zoned ? 1.5 : 0.04 * Math.min(W.box.w, W.box.h)) / o.v); // (in a beam: as beams in an accelerator, 1.15) unstable particles in flight at near c: steps short enough that they cross the box in dozens of steps, not one
   return Math.max(DT_MIN, dt);
 }
@@ -10485,6 +10491,7 @@ function innerDt() {
     if (a > 0) dt = Math.min(dt, Math.sqrt(0.04 / a)); // at most 0.02 Å off its course from its acceleration
   }
   if (_stiffL > 0) dt = Math.min(dt, 0.15 / Math.sqrt(_stiffL));
+  if (_xqLdt < dt) dt = _xqLdt; // (near a slow charged unstable particle, 1.40.1: hep.js)
   const g = W.grab; // grabbed electron: its spring and damping
   if (g && g.p && g.p.k !== NUC && !g.p.dead && !g.p.fast) dt = Math.min(dt, 0.2 * g.p.m / Math.max(g.p.m, GRAB_M));
   return Math.max(DT_MIN, dt);
@@ -10504,6 +10511,7 @@ function innerDt3() { // (3-D: speeds and accelerations in three directions; a m
     if (a > 0) dt = Math.min(dt, Math.sqrt(0.04 / a));
   }
   if (_stiffL > 0) dt = Math.min(dt, 0.15 / Math.sqrt(_stiffL));
+  if (_xqLdt < dt) dt = _xqLdt; // (1.40.1)
   // (bug fix 7 after 1.25: two free leptons sweeping past each other at hundreds of Å/tu cross their soft core, 0.2 Å, in
   // less than an inner step's LEP_STEP; the step must resolve the pass (3% of the core's crossing time: 10% left 29 eV, 3% 2 eV, 1% 0.3 eV), or each
   // close pass gains or loses eV: eight electrons put down in a 1 Å cluster drifted by 30–120 eV in 3-D)
@@ -11994,6 +12002,7 @@ function stepPlain(dt) {
   else if (W.box.tw !== W.box.w || W.box.th !== W.box.h) moveWalls(dt); else { W.box.uw = 0; W.box.uh = 0; }
   // particles added from outside, or switched between MD and ballistic flight at the end of the last step
   rpMark(0);
+  if (RP.exo && W.exo.length) xqSnap(); else { _xqU = null; _xqS0 = null; } // (1.40.1: the charges the step begins with, hep.js)
   const boCh = (BO.on || BO.any) && boSync(); // (continuous bond orders: who takes part, 1.13)
   const wvCh = (WAVE.on || WAVE.n) && waveSync(true); // (electrons as waves: who is a packet, 1.15)
   if (FW.on || FW.n) { fwSync(); fwPre(); } // (electrons as full waves: who is a wave, and what events changed in their potential, 1.32 item 76)
@@ -12019,6 +12028,7 @@ function stepPlain(dt) {
   if (_profOn) tp = performance.now();
   outerB(dt);
   if (BO.any) boDqB(dt);
+  if (RP.exo && W.exo.length) xqMark(); // (slow charged unstable particles: their pull where the atoms' motion has left it, 1.40.1)
   if (_profOn) { _tBath += performance.now() - tp; _rpT = performance.now(); }
   // the events the force pass found come after the closing kick (0.65), when every velocity belongs to the same moment
   // as the positions: a reaction or bond judged and paid half a kick early created or lost that half kick's work
@@ -12051,6 +12061,7 @@ function stepPlain(dt) {
   else if (W.exo.length > 1) muAtomMark(); // (muonic atoms meet each other in any case, 1.39.6)
   const tX = _profOn ? performance.now() : 0;
   const nXb = moveExos(dt, id0) || 0;
+  if (W.exo.length && RP.exo && (_xqRN.length || _xqRL.size || _xqRF.size || _xqAny)) xqRefresh(); // (their pull on the atoms from where they flew to, 1.40.1)
   if (_profOn) PROF.exo += performance.now() - tX; // (the unstable particles' flight, inside 'walls': the benchmark names it, 1.39.1)
   if (RP.exm) exoMeet();
   if (W.exo.length > 1) muAtomMeet(); // (1.39.6)
@@ -12138,6 +12149,7 @@ function stepPlain(dt) {
     for (let i = 0; i < n; i++) { const si = PI[i]; if (DEAD[si] === 0) { if (j !== i) { PI[j] = si; ps[j] = ps[i]; } j++; } else freeSlot(ps[i]); }
     if (j !== n) { ps.length = j; _piN = j; }
   }
+  if (_xqU !== null) xqClose(); // (1.40.1)
   rpMark(7);
   return dt;
 }
@@ -12711,6 +12723,7 @@ function totalEnergy0() {
     if (!(p.k === NUC && p.Z === 0) && !p.rad && !p.fast) { md.push(p); if (mags) pe += magU(p, kTm); if (p.qi) pe += qeqSelf(p); }
   }
   for (const o of W.exo) if (!o.dead) ke += o.KE; // unstable particles in flight (their rest mass is in the nuclear ledger)
+  if (W.exo.length && RP.exo) pe += xqEnergy(); // (slow charged ones' pulls, 1.40.1: hep.js)
   if (BO.any) ke += boDqKE(); // (continuous bond orders: the electron counts' motion, 1.20)
   const boE = BO.any ? boPass(false) : 0; // (continuous bond orders: first, as it sets the members' partial charges from where they are, 1.16)
   if (WAVE.n) pe += waveEnergy(); // (Experimental: electrons as waves)
@@ -28418,7 +28431,7 @@ function muoniumForm(o) {
 const MU_STORE = 100; // (eV)
 function muToStore(o) {
   if (!RP.mu || o.dead || o.xb || o.sp !== 'mu+' || !(o.KE < MU_STORE) || W.parts.length >= MAX_PARTS) return false;
-  if (RP.exo && stopTarget(o, (p) => p.dead || p.k !== NUC || p.Z < 1 || !p.anti || p.muB)) return false; // (in antimatter: left flying for an antiatom to catch, item 124)
+  if (RP.exo && W.parts.some(p => !p.dead && p.anti && p.k === NUC && p.Z >= 1)) return false; // (with antimatter about: left flying for an antiatom to catch, item 124; to 1.40.0 only within 4 Å of one, so one that wandered further, or met an antiatom already full of μ⁺, became one of the atoms and was never caught: 1.40.1, its pull now felt in flight)
   muClear(o);
   // (the books, measured: what the event's own closing does not see, the bare μ⁺'s potential energy with the charges
   // around it, is paid from its motion, or, if that cannot pay it, the change is undone and it flies on as it was)
@@ -28434,6 +28447,7 @@ function muToStore(o) {
   }
   if (o.spin) p.spin = o.spin.slice();
   o.fate = 'slowed among the atoms: a bare μ⁺';
+  if (_xqU !== null) _xqU = xqEnergy(); // (its pull's change is in the books measured above, 1.40.1)
   return true;
 }
 /* The nearest spot to the muon at which a hydrogen-sized atom sits clear of every atom (85% of their contact distance,
@@ -29274,6 +29288,7 @@ function muBoundTick(dt) {
     }
     if (!(clock > 0)) continue;
     const [lc, ld] = muRates(p.Z, p.N); // (measured mean lives, 1.26)
+    if (B.zx > 1) { muOneTick(p, B, lc, ld, clock); continue; } // (one of several, 1.40.1)
     if (rnd() >= 1 - Math.exp(-(lc + ld) * clock)) continue;
     W.muBound.splice(i, 1); // (p.muB cleared below, once its event has begun with the muon in the atom's mass, 1.26)
     const x = p.x, y = p.y, z = p.z, el = speciesLabel(p), mm = B.m / MEV;
@@ -29304,6 +29319,41 @@ function muBoundTick(dt) {
   }
 }
 
+/* (1.40.1, item 125) An atom holding several muons: each decays (ld) or is taken by the nucleus at its shell's share of the
+   1s rate (lc/n³, its density there), one at a time; the others stay, keeping their bindings. */
+function muOneTick(p, B, lc, ld, clock) {
+  const mus = muList(B), rs = mus.map(u => ld + lc / (u.n * u.n * u.n)), tot = rs.reduce((a, b) => a + b, 0);
+  if (rnd() >= 1 - Math.exp(-tot * clock)) return;
+  let u = rnd() * tot, j = 0; for (; j < mus.length - 1; j++) { u -= rs[j]; if (u < 0) break; }
+  const one = mus[j], mm = (MU_M * MEV - one.Eb) / MEV, x = p.x, y = p.y, z = p.z, el = speciesLabel(p);
+  const an = B.sp === 'mu+', mu = an ? 'μ⁺' : 'μ⁻', rest = mus.filter((_, i) => i !== j);
+  const Z = p.Z, N = p.N, Ms = nucMeV(Z - 1, N + 1) + 8 + 12 * rnd(), Min = nucMeV(Z, N) + mm;
+  const canCapture = !nuclideInfo(Z - 1, N + 1).unbound && Ms < Min && Z - 1 - rest.length >= 1;
+  if (!canCapture || rnd() < ld / rs[j]) { // decay in orbit; the others stay
+    const items = (an ? ['e+', 'nu', 'numub'] : ['e-', 'nub', 'numu']).map(item), vs = xaMichel(mm);
+    const S = nucBegin([p]); muSum(B, rest); p.m = atomMass(p); p.im = 1 / p.m; refresh(p); enforceValence(p, null); relink([p]);
+    const made = spawnItems(items, vs, x, y, z);
+    closeEvent(S, made, x, y, mm * MEV, mm * MEV); W.count.decay++;
+    log('nuc', `Decay in orbit: a muon in ${el} (one of ${mus.length}) → ${an ? 'e⁺ + ν + ν̄' : 'e⁻ + ν̄ + ν'}`); nucEvent('decay', x, y, `${mu} in ${el} decays → ${an ? 'e⁺ ν ν̄' : 'e⁻ ν̄ ν'}`, [], `one of its ${mus.length} muons; ${rest.length} left`, undefined, z);
+    return;
+  }
+  // nuclear capture by one of them: the nucleus one charge down, hot; the rest go with the heaviest piece (muCarry)
+  const v = twoBody(Min, Ms, 0, ...rdir()), items = [item(an ? 'numub' : 'numu')], moms = [v[1]];
+  compoundDecay(Z - 1, N + 1, Ms, v[0], an, items, moms, 0);
+  const ne = p.ne, S = nucBegin([p]), gh = [ghostOf(p)];
+  const keep = { muB: muSum(Object.assign({}, B, { lines: B.lines, aug: B.aug }), rest) };
+  const i0 = W.muBound.indexOf(p); if (i0 >= 0) W.muBound.splice(i0, 1);
+  p.muB = null; kill(p);
+  const made = spawnItems(items, moms, x, y, z);
+  let left = ne; for (const q of made.ps.filter(q => q.k === NUC && q.Z > 0).sort((a, b) => b.Z - a.Z)) { if (left <= 0) break; const k = Math.min(left, q.Z); q.ne = k; left -= k; refresh(q); }
+  for (let k = 0; k < left && W.parts.length < MAX_PARTS; k++) { const u2 = rdir(), ex = u2[0], ey = u2[1], ez = u2[2] || 0, e = addLepton(an ? POS : ELEC, x + 0.3 * ex, y + 0.3 * ey, 0, 0, z + 0.3 * ez); setMotion(e, 2 + 5 * rnd(), ex, ey, 0, 0, ez); made.ps.push(e); }
+  const dmu = muCarry([keep], made.ps);
+  closeEvent(S, made, x, y, mm * MEV + dmu, mm * MEV + dmu);
+  nucEvent('capture', x, y, `Muon capture: ${mu} + ${el} → ${summarize(items)}`, gh, `one of its ${mus.length} muons taken by the nucleus; ${rest.length} go with it`, undefined, z);
+  log('nuc', `Muon capture: one of ${mus.length} muons in ${el} taken by the nucleus; ${summarize(items)}`);
+  tally(items, [mu, el], `${mu} + ${el} → ${summarize(items)}`);
+}
+
 /* ---- Realistic particles 1: exotic atoms as real atoms (1.27, Experimental: Settings → Experimental → Realistic
    particles → Exotic atoms; approved by the owner, 2026-11-05). Off (RP.exo false), nothing here runs and every setup is
    as before, bit for bit. On:
@@ -29331,12 +29381,12 @@ function muBoundTick(dt) {
    The atom is an ordinary atom of the store with p.muB (as since 0.51), so Select, Erase, Inspect, copy, saves and undo
    take it; muB carries what it is (sp), its orbit (n), the lines given off and the Auger electrons. */
 const RP = { exo: false }; // (the realistic-particle switches, set from Settings: ui.js applySettings)
-const XA_SPS = new Set(['mu-', 'pi-', 'K-', 'mu+', 'pi+', 'K+']), XA_CAP = 30, XA_R = 1.5, XA_AUG = 1e12, XA_QMAX = 2, XA_ME = 0.51099895;
+const XA_SPS = new Set(['mu-', 'pi-', 'K-', 'mu+', 'pi+', 'K+', 'Sig-', 'Xi-', 'Omg-', 'Sigb+', 'Xib+', 'Omgb+']), XA_CAP = 30, XA_R = 1.5, XA_AUG = 1e12, XA_QMAX = 2, XA_ME = 0.51099895;
 const xaMass = (sp) => (sp === 'pbar' ? PHYS.MP * PHYS.AMU_MEV : XP[sp].m);
-const XA_NAME = { 'mu-': 'Muonic', 'pi-': 'Pionic', 'K-': 'Kaonic', pbar: 'Antiprotonic', 'mu+': 'Antimuonic', 'pi+': 'Pionic', 'K+': 'Kaonic' }, XA_LAB = { 'mu-': 'μ⁻', 'pi-': 'π⁻', 'K-': 'K⁻', pbar: 'p̄', 'mu+': 'μ⁺', 'pi+': 'π⁺', 'K+': 'K⁺' };
+const XA_NAME = { 'mu-': 'Muonic', 'pi-': 'Pionic', 'K-': 'Kaonic', pbar: 'Antiprotonic', 'mu+': 'Antimuonic', 'pi+': 'Pionic', 'K+': 'Kaonic', 'Sig-': 'Σ-hyperonic', 'Xi-': 'Ξ-hyperonic', 'Omg-': 'Ω-hyperonic', 'Sigb+': 'Σ̄-hyperonic', 'Xib+': 'Ξ̄-hyperonic', 'Omgb+': 'Ω̄-hyperonic' }, XA_LAB = { 'mu-': 'μ⁻', 'pi-': 'π⁻', 'K-': 'K⁻', pbar: 'p̄', 'mu+': 'μ⁺', 'pi+': 'π⁺', 'K+': 'K⁺', 'Sig-': 'Σ⁻', 'Xi-': 'Ξ⁻', 'Omg-': 'Ω⁻', 'Sigb+': 'Σ̄⁺', 'Xib+': 'Ξ̄⁺', 'Omgb+': 'Ω̄⁺' };
 /* (1.39.6, item 124) A μ⁺, π⁺ or K⁺ slowed in antimatter is caught by an antiatom as its antiparticle is by an atom (CPT:
    the same levels, cascade and rates): XA_CC names the matter particle whose tables it takes. */
-const XA_CC = { 'mu+': 'mu-', 'pi+': 'pi-', 'K+': 'K-' }, xaSq = (sp) => XA_CC[sp] || sp;
+const XA_CC = { 'mu+': 'mu-', 'pi+': 'pi-', 'K+': 'K-', 'Sigb+': 'Sig-', 'Xib+': 'Xi-', 'Omgb+': 'Omg-' }, xaSq = (sp) => XA_CC[sp] || sp;
 function xaMred(sp, Z, N) { const m = xaMass(sp), M = nucMeV(Z, N); return m * M / (m + M); }
 function xaBohr(sp, Z, N, n) { return PHYS.RY * (xaMred(sp, Z, N) / XA_ME) * Z * Z / (n * n); } // (eV)
 /* Muonic 2p → 1s lines measured (keV; the 2p fine-structure pair at its 2 : 1 mean, lead 5,962.8 and 5,778.1): C, O, Al,
@@ -29356,11 +29406,15 @@ const xaN0 = (sp, Z, N) => Math.max(2, Math.round(Math.sqrt(xaMred(sp, Z, N) / X
 /* The orbit a hadron is absorbed from: where the strong interaction overtakes the X-rays, rounded from the last lines
    measured in pionic, kaonic and antiprotonic atoms (Batty, Friedman and Gal, Phys. Rep. 287, 385, 1997; protonium
    annihilates from 2p 99 times in 100, its 2p width 38 meV against 0.4 meV for the 2p → 1s X-ray). */
-const XA_NABS = { 'mu-': () => 1, 'pi-': (Z) => (Z <= 11 ? 1 : Z <= 35 ? 2 : Z <= 83 ? 3 : 4), 'K-': (Z) => (Z === 1 ? 1 : Z <= 8 ? 2 : Z <= 20 ? 3 : Z <= 40 ? 4 : Z <= 60 ? 5 : Z <= 75 ? 6 : 7), pbar: (Z) => (Z === 1 ? 2 : Z <= 8 ? 3 : Z <= 20 ? 4 : Z <= 40 ? 6 : Z <= 60 ? 8 : 9) };
+const XA_NABS = { 'mu-': () => 1, 'pi-': (Z) => (Z <= 11 ? 1 : Z <= 35 ? 2 : Z <= 83 ? 3 : 4), 'K-': (Z) => (Z === 1 ? 1 : Z <= 8 ? 2 : Z <= 20 ? 3 : Z <= 40 ? 4 : Z <= 60 ? 5 : Z <= 75 ? 6 : 7), pbar: (Z) => (Z === 1 ? 2 : Z <= 8 ? 3 : Z <= 20 ? 4 : Z <= 40 ? 6 : Z <= 60 ? 8 : 9)  };
+/* (1.40.1, item 125) Σ⁻, Ξ⁻ and Ω⁻ atoms: Σ⁻'s last X-ray lines (Batty, Friedman and Gal 1997, as I know them: carbon and
+   oxygen 4 → 3, magnesium to silicon 5 → 4, lead 10 → 9) fall where the antiproton's do, nearly its mass; Ξ⁻ (only a few
+   lines measured, in emulsion) and Ω⁻ (none) from the same reach, their orbits as wide at n·√(m/m_p̄): not measured. */
+XA_NABS['Sig-'] = (Z) => XA_NABS.pbar(Z); XA_NABS['Xi-'] = (Z) => Math.round(1.06 * XA_NABS.pbar(Z)); XA_NABS['Omg-'] = (Z) => Math.round(1.2 * XA_NABS.pbar(Z));
 /* The atom that catches a slow negative particle: one within XA_R, by Z (Fermi–Teller), in a fixed order. */
 function xaTarget(o) {
   const c = []; let wsum = 0;
-  const an = !!XA_CC[o.sp], skip = (p) => p.dead || p.k !== NUC || p.Z < 1 || !!p.anti !== an || p.muB || p.mu || p.rad; // (a positive one: antiatoms only, 1.39.6)
+  const an = !!XA_CC[o.sp], mu = xaSq(o.sp) === 'mu-', skip = (p) => p.dead || p.k !== NUC || p.Z < 1 || !!p.anti !== an || (p.muB && !(mu && muRoom(p, o.sp))) || p.mu || p.rad; // (a positive one: antiatoms only, 1.39.6; an atom holding muons takes more, 1.40.1)
   const take = (p, r2) => { if (skip(p) || !(r2 < XA_R * XA_R)) return; c.push(p); wsum += xaW(p); };
   if (W.d3) nearby(o.x, o.y, XA_R, (p, dx, dy, r2) => take(p, r2), o.z); else nearby(o.x, o.y, XA_R, (p) => take(p, (p.x - o.x) ** 2 + (p.y - o.y) ** 2));
   if (!c.length) return null;
@@ -29388,28 +29442,78 @@ function xaW(p) {
 function xaStep(o) {
   if (o.xaDone && XA_CC[o.sp]) { const tg = W.parts.find(p => p.id === o.xaDone && !p.dead); return tg ? xaAbsorbCC(o, tg) : false; } // (antimatter's: tried again on its antiatom, 1.39.6)
   if (o.xaDone) return o.sp === 'K-' ? kStop(o) : o.sp === 'pi-' ? hStop(o) : false; // (its atom made, its absorption failed once: tried again as before)
-  if (!(o.KE < XA_CAP)) return false;
+  if (!(o.KE < XA_CAP) && !o._xq) return false;
   const tg = xaTarget(o);
-  return tg ? xaCatch(o, tg) : false;
+  if (!tg) return false;
+  // (1.40.1, item 125) Pulled in by its charge: what decides is its energy, motion and pull together (o.U, every charge
+  // around it). An atom with electrons takes it below XA_CAP, one of them carrying the rest away (Auger). A bare nucleus
+  // has no electron to give it to: it keeps it only if it is already bound to it alone (a third body, another particle
+  // or an electron near them, took the energy), or, very rarely, by giving it off as light (xaRadCap); otherwise it
+  // swings past.
+  const E = o.KE + (o._xq ? o.U || 0 : 0);
+  if (tg.ne === 0) {
+    if (o.KE + xqPairU(o, tg) < 0) return xaCatch(o, tg);
+    const n = xaRadCap(o, tg); return n ? xaCatch(o, tg, n) : false;
+  }
+  if (!(E < XA_CAP)) return false;
+  return xaCatch(o, tg);
 }
+/* Its pull by tg alone (eV): the two-body binding the bare-nucleus rule asks for. */
+function xqPairU(o, tg) { if (!o._xq || !tg.q) return 0; const [dx, dy, dz] = xqDelta(o, tg), r2 = dx * dx + dy * dy + dz * dz; return r2 < RC * RC ? xqV(o.q, tg.q, r2, xqS(tg)) : 0; }
+/* Radiative capture by a bare nucleus: Kramers's cross section summed over the orbits it can land in, σₙ = (32π/3√3)
+   α³a₀²·Iₙ²/(n·E·(E + Iₙ)), Iₙ the orbit's binding, a₀ and the energies taken at the particle's reduced mass (a₀ shorter
+   by m_e/m, so the area by its square: for a 10 eV μ⁻ at O⁸⁺ 1.1×10⁻²² cm², far too small to
+   see: about one pass in seven million through XA_R). Its chance this step: σ·v·h over the volume XA_R holds. Returns the orbit it lands in, or 0. */
+function xaRadCap(o, tg) {
+  const sq = xaSq(o.sp), Z = tg.Z, N = tg.N, E = Math.max(o.KE, 0.01), h = o._h || W.dt || 0.01;
+  const mr = xaMred(sq, Z, N), a2 = 2.105e-22 * 1e16 * (XA_ME / mr) ** 2; // (Å²)
+  const sg = []; let tot = 0;
+  for (let n = 1; n <= 60; n++) { const In = xaLevel(sq, Z, N, n), v = a2 * In * In / (n * E * (E + In)); sg.push(v); tot += v; }
+  const P = tot * Math.max(o.v, 1e-9) * h / (4 / 3 * Math.PI * XA_R ** 3);
+  if (!(rnd() < P)) return 0;
+  let u = rnd() * tot; for (let n = 1; n <= 60; n++) { u -= sg[n - 1]; if (u < 0) return n; }
+  return 60;
+}
+/* (1.40.1, item 125) Several muons in one atom. They fill shells as electrons do, two in 1s, eight in n = 2, eighteen in
+   n = 3, each seeing the nucleus less the muons inside it and part of those beside it (Slater's 0.30 in 1s, 0.35 above:
+   the screening constants of electrons, the same law at the muons' scale); an atom takes them while the charge its
+   electrons see stays at least 1 (the chemistry needs an element) and the atom's own charge does not go below −1. */
+const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+const MU_SH = (k) => (k < 2 ? 1 : k < 10 ? 2 : k < 28 ? 3 : 4), MU_IN = [0, 0, 2, 10, 28];
+function muZk(Z, k) { const n = MU_SH(k), b = MU_IN[n]; return Z - b - (n === 1 ? 0.30 : 0.35) * (k - b); }
+function muLevelK(sq, Z, N, k) { const n = MU_SH(k), f = muZk(Z, k) / Z; return xaLevel(sq, Z, N, n) * f * f; } // (the k-th muon's binding in its shell, eV)
+const muCount = (p) => (p.muB ? p.muB.zx || 1 : 0);
+function muRoom(p, sp) {
+  const B = p.muB; if (!B || !B.zx || (B.sp || 'mu-') !== sp) return false;
+  const k = B.zx, qm = p.anti ? -p.q : p.q; // (the atom's charge, in matter's sign)
+  return p.Z - (k + 1) >= 1 && qm - 1 >= -1 && k + 1 < 60;
+}
+/* The muons' record from a list of them ({ Eb, n, n0 }, innermost first): their masses less their bindings, the charge
+   they screen, the innermost orbit. */
+function muSum(B, mus) {
+  B.mus = mus; B.zx = mus.length; B.Eb = 0; B.m = 0; B.n = 99;
+  for (const u of mus) { B.Eb += u.Eb; B.m += MU_M * MEV - u.Eb; B.n = Math.min(B.n, u.n); }
+  return B;
+}
+const muList = (B) => (B.mus && B.mus.length ? B.mus : [{ Eb: B.Eb, n: B.n || 1, n0: B.n0 || 0 }]);
 /* The cascade from orbit n0 down to n1 in the atom tg (already in an event's books): the capture's own electron first (the
    particle's energy K0 and its binding in n0), then each n → n − 1. Electrons set free go to eOut; returns the X-ray lines
    ({ E eV, a: from n, b: to n; a = 0 the capture itself }) and the count of Auger electrons. The atom is left at most
    XA_QMAX positive: in a liquid or solid its holes fill from its neighbours within femtoseconds, which the game does not
    follow, so past that the upper cascade radiates. */
-function xaCascade(tg, sp, Z, N, n0, n1, K0, eOut, noCap, debt = 0) { // (debt: what the atom's electrons lost in binding when the muon came inside them, eV: paid from the upper cascade first)
-  const mr = xaMred(sp, Z, N), lines = [];
+function xaCascade(tg, sp, Z, N, n0, n1, K0, eOut, noCap, debt = 0, zf = 1) { // (zf: the screened charge's (Z_eff/Z)², a second or later muon's, 1.40.1) // (debt: what the atom's electrons lost in binding when the muon came inside them, eV: paid from the upper cascade first)
+  const mr = xaMred(sp, Z, N), lines = [], lev = (n) => xaLevel(sp, Z, N, n) * zf;
   let aug = 0;
   const pay = (e) => { const t = Math.min(debt, e); debt -= t; return e - t; };
-  const rad = (n) => 6.268e8 * Z ** 4 * (mr / XA_ME) * Math.pow(2 / n, 5);
+  const rad = (n) => 6.268e8 * Z ** 4 * zf * zf * (mr / XA_ME) * Math.pow(2 / n, 5);
   const auger = (dE) => {
     if (tg.dead || tg.ne <= 0 || tg.q + 1 > XA_QMAX) return false;
     const c = ionizationCost(tg); if (!(dE > c + 0.05)) return false;
     const e = ejectElectron(tg, dE - c); if (!e) return false;
     eOut.push(e); aug++; return true;
   };
-  if (!noCap) { const Ec = pay(K0 + xaLevel(sp, Z, N, n0)); if (Ec > 0 && !auger(Ec)) lines.push({ E: Ec, a: 0, b: n0 }); }
-  for (let n = n0; n > n1; n--) { const dE = pay(xaLevel(sp, Z, N, n - 1) - xaLevel(sp, Z, N, n)); if (!(dE > 0) || (rad(n) < XA_AUG && auger(dE))) continue; lines.push({ E: dE, a: n, b: n - 1 }); }
+  if (!noCap) { const Ec = pay(K0 + lev(n0)); if (Ec > 0 && !auger(Ec)) lines.push({ E: Ec, a: 0, b: n0 }); }
+  for (let n = n0; n > n1; n--) { const dE = pay(lev(n - 1) - lev(n)); if (!(dE > 0) || (rad(n) < XA_AUG && auger(dE))) continue; lines.push({ E: dE, a: n, b: n - 1 }); }
   return { lines, aug };
 }
 /* Close an exotic atom's books as closeEvent does, with the X-ray lines at their own energies: what the books leave beyond
@@ -29441,28 +29545,32 @@ function xaAbsorbCC(o, tg) {
   return ccRun(o, () => (sq === 'K-' ? kStop(o, tg) : hStop(o, tg)), { sub: `absorbed by the antinucleus: the mirror image (every particle its antiparticle) of a ${sq === 'K-' ? 'K⁻' : 'π⁻'} absorbed by a nucleus` });
 }
 /* A slow μ⁻, π⁻ or K⁻ caught by tg; or (1.39.6) a μ⁺, π⁺ or K⁺ by an antiatom, the same with the levels of its mirror sq. */
-function xaCatch(o, tg) {
+function xaCatch(o, tg, nRad) { // (nRad: radiative capture straight into that orbit, 1.40.1)
   const sp = o.sp, sq = xaSq(sp), Z = tg.Z, N = tg.N, x = tg.x, y = tg.y, z = tg.z, el = speciesLabel(tg);
   if (sq === 'mu-' && Z === 1 && N <= 2) return xaCatchH(o, tg);
-  const n0 = xaN0(sq, Z, N), n1 = XA_NABS[sq](Z), B1 = xaLevel(sq, Z, N, n1), K0 = o.KE;
+  const k = sq === 'mu-' ? muCount(tg) : 0, n1 = sq === 'mu-' ? MU_SH(k) : XA_NABS[sq](Z), zf = k ? (muZk(Z, k) / Z) ** 2 : 1, B1 = k ? muLevelK(sq, Z, N, k) : xaLevel(sq, Z, N, n1);
+  const n0 = Math.max(n1 + 1, nRad || xaN0(sq, Z, N)), K0 = o.KE + (o._xq ? o.U || 0 : 0); // (its pull's energy goes into its cascade with its motion, 1.40.1)
+  xqTake(o);
   const S = nucBegin([tg]);
   let R = 0;
   if (sq === 'mu-') { // (the muon stays: the atom's mass holds it, its electrons see Z − 1; an antiatom's μ⁺ alike, its positrons)
-    o.dead = true; o.fate = `caught by ${el}: a muonic atom`;
+    o.dead = true; o.fate = k ? `caught by ${el}: its ${ordinal(k + 1)} muon` : `caught by ${el}: a muonic atom`;
     const I0 = internalE(tg);
-    tg.muB = { m: MU_M * MEV - B1, Eb: B1, sp, n: 1, zx: 1, n0 }; tg.m = atomMass(tg); tg.im = 1 / tg.m;
+    if (!k) { tg.muB = muSum({ sp, n0 }, [{ Eb: B1, n: n1, n0 }]); (W.muBound || (W.muBound = [])).push(tg); }
+    else muSum(tg.muB, tg.muB.mus.concat([{ Eb: B1, n: n1, n0 }]));
+    tg.m = atomMass(tg); tg.im = 1 / tg.m;
     refresh(tg); enforceValence(tg, null); relink([tg]);
     R = Math.max(0, internalE(tg) - I0); // (its electrons less bound by the screened charge: paid by the upper cascade)
-    (W.muBound || (W.muBound = [])).push(tg);
   }
   const made = { ps: [], xs: [], rays: [], lost: 0 };
-  const cas = xaCascade(tg, sq, Z, N, n0, n1, K0, made.ps, false, R);
+  const cas = xaCascade(tg, sq, Z, N, n0, n1, K0, made.ps, false, R, zf);
   xaClose(S, made, x, y, z, K0 + B1, B1, cas.lines, made.ps);
   W.count.xatom = (W.count.xatom || 0) + 1;
   const name = XA_NAME[sp], sub = `cascade n = ${n0} → ${n1}: X-rays ${xaLines(cas.lines) || 'none'}${cas.aug ? `; ${cas.aug} Auger electron${cas.aug > 1 ? 's' : ''}` : ''}`;
-  nucEvent('capture', x, y, `${name} atom: ${XA_LAB[sp]} caught by ${el}`, [], sub, undefined, z);
-  log('nuc', `${name} atom: ${XA_LAB[sp]} caught by ${el} into orbit n = ${n0}; ${sub}`);
-  if (sq === 'mu-') { tg.muB.lines = cas.lines.filter(l => l.a > 0 && !l.rest).map(l => [+l.E.toPrecision(6), l.a, l.b]); tg.muB.aug = cas.aug; return true; }
+  const what = k ? `a ${ordinal(k + 1)} ${XA_LAB[sp]} caught by ${el}` : `${XA_LAB[sp]} caught by ${el}`;
+  nucEvent('capture', x, y, `${name} atom: ${what}`, [], sub, undefined, z);
+  log('nuc', `${name} atom: ${what} into orbit n = ${n0}${nRad ? ' (radiative capture, its binding given off as light)' : ''}; ${sub}`);
+  if (sq === 'mu-') { const ls = cas.lines.filter(l => l.a > 0 && !l.rest).map(l => [+l.E.toPrecision(6), l.a, l.b]); tg.muB.lines = k ? (tg.muB.lines || []).concat(ls) : ls; tg.muB.aug = (k ? tg.muB.aug || 0 : 0) + cas.aug; return true; }
   // a pion or kaon: absorbed by the nucleus from orbit n1, its binding there already given off (its mass is less by it)
   o.KE = 0; o.m -= B1 / MEV; exoSpeed(o); o.xaDone = tg.id; o.x = x; o.y = y; if (W.d3) o.z = z;
   if (!xaAbsorbCC(o, tg)) return true; // (no consistent outcome this time: it waits, at rest, and is tried again)
@@ -29473,12 +29581,13 @@ function xaCatch(o, tg) {
 function xaCatchH(o, tg) {
   const an = !!tg.anti, sp = (an ? ['muPb', 'muDb', 'muTb'] : ['muP', 'muD', 'muT'])[tg.N], N = tg.N, x = tg.x, y = tg.y, z = tg.z, el = speciesLabel(tg), n0 = xaN0('mu-', 1, N), kT = PHYS.KB * Math.max(W.T, 20);
   const S = nucBegin([tg]), es = [];
-  const cas = xaCascade(tg, 'mu-', 1, N, n0, 1, o.KE, es);
+  const K0 = o.KE + (o._xq ? o.U || 0 : 0); xqTake(o); // (1.40.1)
+  const cas = xaCascade(tg, 'mu-', 1, N, n0, 1, K0, es);
   kill(tg); o.dead = true; o.fate = `caught by ${el}: ${XP[sp].lab}`;
   const made = spawnItems([item(sp)], [randDir4(XP[sp].m, 1.5 * kT / MEV)], x, y, z);
   for (const e of es) made.ps.push(e);
   if (made.xs[0]) { made.xs[0].cyc = o.cyc || 0; made.xs[0].xaL = cas.lines.filter(l => l.a > 0).map(l => [+l.E.toPrecision(6), l.a, l.b]); }
-  xaClose(S, made, x, y, z, o.KE + o.m * MEV, o.m * MEV, cas.lines, es.length ? es : made.xs.length ? [] : made.ps);
+  xaClose(S, made, x, y, z, K0 + o.m * MEV, o.m * MEV, cas.lines, es.length ? es : made.xs.length ? [] : made.ps);
   W.count.xatom = (W.count.xatom || 0) + 1;
   const sub = `cascade n = ${n0} → 1: X-rays ${xaLines(cas.lines)}`;
   const mu = an ? 'μ⁺' : 'μ⁻', nm = an ? 'Antimuonic antiatom' : 'Muonic atom';
@@ -30408,8 +30517,219 @@ function exoHeld(o) {
   const m = MIN_SHOW[W.minShow | 0];
   return !!m && W.rt - o.born < m.t && Math.hypot(o.x - o.bx0, o.y - o.by0) < m.d;
 }
+/* ---- (1.40.1, item 125; the owner: "make atoms able to be orbited by any negative particle they technically could be
+   orbited by") Slow charged unstable particles feel Coulomb's law. An unstable particle in flight below XQ_EMAX (200 eV, its motion
+   and pull together), charged, not a beam's, not stopped, not a resonance, pulls and is pulled by every net
+   charge among the atoms (ions, bare nuclei, free electrons and positrons: a neutral atom does not pull, as free
+   electrons see no partial charges, engine.js qx) and by the others of its kind. Its energy is in totalEnergy
+   (xqEnergy); the atoms feel it in the force pass (xqForcesNuc), the free leptons on every inner step too
+   (xqForcesLep, with inner steps short enough near it); it flies through the pull of everything else where that is
+   (xqFly), and once all have flown the atoms' pull is brought up to where they went (xqRefresh). */
+const XQ_EMAX = 200, XQ_SN = 0.01, XQ_SL = 0.04; // (XQ_EMAX on its energy with the pull, eV: faster, an ion's pull, a few eV through its cloud, turns it no more than the scattering on the nuclei, exoScatter, already does)
+let XQ_DTF = 0.1;
+const xqOn = (o) => RP.exo && !o.dead && !o.xb && !!o.q && !o.stop && !o.xaDone && !(o.KE + (o._xq ? o.U || 0 : 0) >= XQ_EMAX) && !XP[o.sp].res;
+const xqMd = (p) => !p.dead && !p.rad && !p.fast && !(p.k === NUC && p.Z === 0) && !!p.q;
+function xqList() { const L = []; if (!RP.exo || !W.exo.length) return L; for (const o of W.exo) if (xqOn(o)) L.push(o); return L; }
+/* Shifted to nothing at RC, its force too (a force that stopped short at RC kicked the atoms each time one crossed it):
+   K·qq′·(f(r) − f(RC) + (r − RC)·RC·f(RC)³), f(r) = 1/√(r² + s).
+   An atom with electrons (sft < 0, xqS) meets it as the game's bare nuclei meet ions (smearV): its net charge lives in
+   its electron cloud, spread through a ball of BARE_SMEAR; as a point it kicked an ion's nucleus by hundreds of eV/Å as
+   a muon went through its cloud. */
+function xqV(qa, qb, r2, sft) {
+  const r = Math.sqrt(r2);
+  if (sft < 0) return PHYS.KE * qa * qb * (smearV(r) - 1 / RC + (r - RC) / (RC * RC));
+  const fc = 1 / Math.sqrt(RC * RC + sft); return PHYS.KE * qa * qb * (1 / Math.sqrt(r2 + sft) - fc + (r - RC) * RC * fc * fc * fc);
+}
+function xqC(r2, sft) { // (−dV/dr over r, per K·qq′)
+  const r = Math.sqrt(r2);
+  if (sft < 0) return r > 1e-12 ? (smearF(r) - 1 / (RC * RC)) / r : 1 / (BARE_SMEAR ** 3) - 0;
+  const fc = 1 / Math.sqrt(RC * RC + sft); return Math.pow(r2 + sft, -1.5) - (r > 1e-12 ? RC * fc * fc * fc / r : 0);
+}
+const xqS = (p) => (p.k !== NUC ? XQ_SL : p.ne > 0 ? -1 : XQ_SN); // (a free lepton, an atom or ion with electrons, a bare nucleus)
+function xqDelta(a, b) { const d3 = W.d3; return minImg(b.x - a.x, b.y - a.y, d3 ? (b.z || 0) - (a.z || 0) : 0); }
+/* The energy of every pair with one of them in it (in totalEnergy). */
+function xqEnergy(L) {
+  L = L || xqList(); if (!L.length) return 0;
+  let U = 0;
+  for (let k = 0; k < L.length; k++) {
+    const o = L[k];
+    for (const p of W.parts) { if (!xqMd(p)) continue; const [dx, dy, dz] = xqDelta(o, p), r2 = dx * dx + dy * dy + dz * dz; if (r2 < RC * RC) U += xqV(o.q, p.q, r2, xqS(p)); }
+    for (let j = k + 1; j < L.length; j++) { const b = L[j], [dx, dy, dz] = xqDelta(o, b), r2 = dx * dx + dy * dy + dz * dz; if (r2 < RC * RC) U += xqV(o.q, b.q, r2, XQ_SL); }
+  }
+  return U;
+}
+function xqPairF(o, p, sft, f) { // (the force on p from o, into f)
+  const [dx, dy, dz] = xqDelta(o, p), r2 = dx * dx + dy * dy + dz * dz;
+  if (!(r2 < RC * RC)) return false;
+  const c = PHYS.KE * o.q * p.q * xqC(r2, sft); f[0] = c * dx; f[1] = c * dy; f[2] = c * dz; f[3] = xqV(o.q, p.q, r2, sft);
+  return true;
+}
+const _xqf = [0, 0, 0, 0];
+/* What the last pass added to each atom's and free lepton's force, so that once the particles have flown it can be
+   taken back and their new pull put in (xqRefresh): the next step's opening kick then pushes with the pull of where they
+   are, not where they were (a stale pull's work is not booked anywhere). */
+const _xqRN = [], _xqRL = new Map(), _xqRF = new Map(); // (_xqRL: the fast forces' last share (every inner step), _xqRF: the whole forces' (the force pass))
+let _xqNdt = Infinity; // (the step the atoms near them allow: chooseDt)
+function xqForcesNuc() { // (the atoms' share, in the force pass)
+  _xqRN.length = 0; _xqNdt = Infinity;
+  const L = xqList(); if (!L.length) return;
+  const FX = S.fx, FY = S.fy, FZ = S.fz, d3 = W.d3;
+  for (const p of W.parts) {
+    if (p.k !== NUC || !xqMd(p)) continue;
+    let fx = 0, fy = 0, fz = 0;
+    const sf = xqS(p);
+    for (const o of L) if (xqPairF(o, p, sf, _xqf)) {
+      fx += _xqf[0]; fy += _xqf[1]; fz += _xqf[2];
+      // (a nucleus falling toward one, a proton toward a muon: its step, as a free lepton's near it)
+      const [dx, dy, dz] = xqDelta(o, p), r2 = dx * dx + dy * dy + dz * dz, re = sf < 0 ? Math.max(Math.sqrt(r2), BARE_SMEAR) : Math.sqrt(r2 + sf);
+      const k = 2 * PHYS.KE * Math.abs(o.q * p.q) / (p.m * re * re * re), vx = p.vx - o.v * o.ux, vy = p.vy - o.v * o.uy, vz = d3 ? p.vz - o.v * (o.uz || 0) : 0, vr = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      _xqNdt = Math.min(_xqNdt, 0.05 / Math.sqrt(k), vr > 0 ? 0.03 * re / vr : Infinity);
+    }
+    if (fx === 0 && fy === 0 && fz === 0) continue;
+    const i = p.i; FX[i] += fx; FY[i] += fy; if (d3) FZ[i] += fz; _xqRN.push(i, fx, fy, d3 ? fz : 0);
+  }
+}
+let _xqLdt = Infinity; // (the inner step the leptons near them allow: innerDt)
+function xqForcesLep(total) { // (the free leptons' share, on every inner step and in the force pass)
+  _xqRL.clear(); if (total) _xqRF.clear(); _xqLdt = Infinity;
+  const L = xqList(); if (!L.length) return;
+  const GX = S.gx, GY = S.gy, GZ = S.gz, FX = S.fx, FY = S.fy, FZ = S.fz, d3 = W.d3, VX = S.vx, VY = S.vy, VZ = S.vz, IM = S.im;
+  for (let q = 0; q < _nmdL; q++) {
+    const i = _mdLI[q], p = S.obj[i]; if (!p || !xqMd(p)) continue;
+    let fx = 0, fy = 0, fz = 0;
+    const v = Math.sqrt(VX[i] * VX[i] + VY[i] * VY[i] + (d3 ? VZ[i] * VZ[i] : 0));
+    for (const o of L) if (xqPairF(o, p, XQ_SL, _xqf)) {
+      fx += _xqf[0]; fy += _xqf[1]; fz += _xqf[2];
+      // (its step near one: a twentieth of the distance, and the pull's own stiffness, as the lepton pair list's)
+      const [dx, dy, dz] = xqDelta(o, p), r2 = dx * dx + dy * dy + dz * dz + XQ_SL, k = 2 * PHYS.KE * Math.abs(o.q * p.q) * IM[i] / Math.pow(r2, 1.5);
+      _xqLdt = Math.min(_xqLdt, 0.02 / Math.sqrt(k), v > 0 ? 0.02 * Math.sqrt(r2) / v : Infinity);
+    }
+    if (fx === 0 && fy === 0 && fz === 0) continue;
+    if (!d3) fz = 0;
+    GX[i] += fx; GY[i] += fy; if (d3) GZ[i] += fz;
+    if (total) { FX[i] += fx; FY[i] += fy; if (d3) FZ[i] += fz; }
+    _xqRL.set(i, [fx, fy, fz]); if (total) _xqRF.set(i, [fx, fy, fz]);
+  }
+}
+function xqRefresh() { // (after the unstable particles flew: the atoms' and leptons' pull from where they are now)
+  const FX = S.fx, FY = S.fy, FZ = S.fz, GX = S.gx, GY = S.gy, GZ = S.gz, d3 = W.d3;
+  const rn = _xqRN.slice();
+  for (let k = 0; k < rn.length; k += 4) { const i = rn[k]; FX[i] -= rn[k + 1]; FY[i] -= rn[k + 2]; if (d3) FZ[i] -= rn[k + 3]; }
+  for (const [i, [fx, fy, fz]] of _xqRL) { GX[i] -= fx; GY[i] -= fy; if (d3) GZ[i] -= fz; }
+  for (const [i, [fx, fy, fz]] of _xqRF) { FX[i] -= fx; FY[i] -= fy; if (d3) FZ[i] -= fz; }
+  xqForcesNuc();
+  xqForcesLep(true); // (both: the whole force and the fast part hold the same pull, as after a force pass)
+}
+/* Which of them pull this step (o._xq), before any of them flies. */
+function xqKicks() {
+  const L = xqList();
+  for (const o of W.exo) o._xq = false;
+  for (const o of L) o._xq = true;
+  _xqAny = L.length > 0;
+  return L.length;
+}
+/* Its flight through the pull of everything else where it is now (the atoms have flown this step already; the others
+   of its kind where they are, flown or not): velocity Verlet in steps short enough for the nearest charge, so the energy
+   it gains is the energy the pull loses. One by one, each in a field that stands still while it moves: the sum is kept. */
+function xqField(o, nb, out) {
+  let fx = 0, fy = 0, fz = 0, U = 0, rmin = 1e9;
+  for (const [p, sft] of nb) {
+    const [dx, dy, dz] = xqDelta(o, p), r2 = dx * dx + dy * dy + dz * dz;
+    if (!(r2 < RC * RC)) continue;
+    const c = PHYS.KE * o.q * p.q * xqC(r2, sft); fx -= c * dx; fy -= c * dy; fz -= c * dz; U += xqV(o.q, p.q, r2, sft);
+    const re = Math.sqrt(r2 + sft); if (re < rmin) rmin = re;
+  }
+  out[0] = fx; out[1] = fy; out[2] = W.d3 ? fz : 0; out[3] = U; out[4] = rmin;
+}
+const _xqF = [0, 0, 0, 0, 0];
+function xqKickP(o, F, t) { // (its momentum given the push F over t: as exoPull's)
+  const d3 = W.d3, c = PHYS.C * t, mc2 = o.m * MEV, K = Math.max(0, o.KE), pc = Math.sqrt(K * (K + 2 * mc2));
+  const px = pc * o.ux + F[0] * c, py = pc * o.uy + F[1] * c, pz = d3 ? pc * (o.uz || 0) + F[2] * c : 0, pm = Math.sqrt(px * px + py * py + pz * pz);
+  if (!(pm > 0)) { o.KE = 0; exoSpeed(o); return; }
+  o.ux = px / pm; o.uy = py / pm; if (d3) o.uz = pz / pm;
+  o.KE = pm * pm / (Math.sqrt(pm * pm + mc2 * mc2) + mc2); exoSpeed(o);
+}
+function xqNb(o, h) { // (the charges it can come within RC of this step)
+  const nb = [], reach = RC + Math.max(o.v, 30) * h + 1;
+  for (const p of W.parts) { if (!xqMd(p)) continue; const [dx, dy, dz] = xqDelta(o, p); if (dx * dx + dy * dy + dz * dz < reach * reach) nb.push([p, xqS(p)]); }
+  for (const b of W.exo) if (b !== o && b._xq && !b.dead && xqOn(b)) nb.push([b, XQ_SL]);
+  return nb;
+}
+/* Turned back by a wall, it lands a little way from where it flew to: its pull there, paid from its motion (or, where
+   that is too little, the wall's: the books' nuclear ledger, as an event's). */
+function xqWallFix(o) {
+  if (!o._xq || o.dead) return;
+  const F = _xqF; xqField(o, xqNb(o, 0), F);
+  const dU = F[3] - (o.U || 0), K = o.KE - dU;
+  if (K >= 0) { o.KE = K; exoSpeed(o); } else W.ledger.nuc += dU;
+  o.U = F[3]; o._rm = F[4];
+  if (_xqU !== null) _xqU += dU; // (paid here)
+}
+function xqFly(o, h, drift) {
+  const nb = xqNb(o, h);
+  o._h = h;
+  if (!nb.length) { drift(o, h); o.U = 0; o._rm = 0; return; }
+  const F = _xqF; xqField(o, nb, F);
+  const U0 = F[3];
+  let rem = h;
+  for (let k = 0; k < 4000 && rem > 1e-15; k++) {
+    const v = Math.max(o.v, Math.sqrt(2 * Math.max(-F[3], 1) / (o.m / PHYS.AMU_MEV))); // (at least the speed its well's depth would give)
+    const t = Math.min(rem, 0.02 * F[4] / v), E = o.KE + F[3];
+    xqKickP(o, F, t / 2); drift(o, t); xqField(o, nb, F); xqKickP(o, F, t / 2);
+    // (Verlet's own error, (step/r)² of the energy, made good on its speed: in a field that stands still its energy is
+    // kept, and so the sum is kept exactly; where that would leave it less than nothing, near where it turns, Verlet's)
+    const K = E - F[3]; if (K >= 0 && Math.abs(K - o.KE) < 0.05 * (o.KE + 1)) { o.KE = K; exoSpeed(o); }
+    rem -= t;
+  }
+  if (rem > 1e-15) { drift(o, rem); xqField(o, nb, F); }
+  o.U = F[3]; o._rm = F[4];
+  if (_xqU !== null) _xqU += F[3] - U0; // (its flight's share: the motion's, not an event's)
+}
+/* The step it allows the atoms (chooseDt): the atoms feel its pull jump from where it was to where it is once a step,
+   so a step in which it crosses a good part of its distance to the nearest charge would kick them unevenly. */
+function xqDt(o) {
+  if (!o._xq || !(o._rm > 0)) return Infinity;
+  const v = Math.max(o.v, Math.sqrt(2 * Math.max(-(o.U || 0), 1) / (o.m / PHYS.AMU_MEV)));
+  return XQ_DTF * o._rm / v;
+}
+/* The books (1.40.1). Between the step's start and the end of its atoms' motion (integrate) the pull changes only by
+   that motion, which its forces pay. From there on (xqMark: its value then), everything that changes it is an event
+   (the atoms' events, the fast electrons', ionization by the particles in flight, captures, decays, walls) except the
+   flights themselves, whose share each adds as it flies (xqFly, exact: each flies in a field that stands still); at
+   the step's end (xqClose) the rest is the events', booked to the nuclear ledger as an event's energy is. A capture
+   takes its own pull into its cascade (xqTake). */
+let _xqU = null, _xqAny = false, _xqS0 = null; // (_xqAny: some pull this step, xqKicks; _xqS0: the charges the step began with)
+/* (The atoms' motion can carry events too: a free electron's inner step ionizes an atom, a molecule loses a proton.
+   So the step's start keeps the charges (xqSnap); at the mark their pull where everything now is is the motion's,
+   and the difference from the pull with the charges as they are now is those events'.) */
+function xqSnap() {
+  _xqS0 = null; _xqU = null;
+  const L = xqList(); if (!L.length) return;
+  const ps = []; for (const p of W.parts) if (xqMd(p)) ps.push([p, p.q, xqS(p)]);
+  _xqS0 = { L: L.map(o => [o, o.q]), ps };
+}
+function xqMark() {
+  const Unow = RP.exo && W.exo.length ? xqEnergy() : 0;
+  if (_xqS0) {
+    let Uref = 0; const L = _xqS0.L;
+    for (let k = 0; k < L.length; k++) {
+      const [o, q] = L[k]; if (o.dead) continue;
+      for (const [p, qp, sft] of _xqS0.ps) { const [dx, dy, dz] = xqDelta(o, p), r2 = dx * dx + dy * dy + dz * dz; if (r2 < RC * RC) Uref += xqV(q, qp, r2, sft); }
+      for (let j = k + 1; j < L.length; j++) { const [b, qb] = L[j]; if (b.dead) continue; const [dx, dy, dz] = xqDelta(o, b), r2 = dx * dx + dy * dy + dz * dz; if (r2 < RC * RC) Uref += xqV(q, qb, r2, XQ_SL); }
+    }
+    W.ledger.nuc += Unow - Uref;
+  } else W.ledger.nuc += Unow; // (none at the step's start: all of it appeared by events)
+  _xqS0 = null; _xqU = Unow;
+}
+function xqTake(o) { if (_xqU !== null && o._xq) _xqU -= o.U || 0; } // (what o's capture took with it, already in its books)
+function xqClose() {
+  if (_xqU === null) return;
+  W.ledger.nuc += (RP.exo && W.exo.length ? xqEnergy() : 0) - _xqU;
+  _xqU = null;
+}
 function moveExos(dt, id0) {
   if (RP.aq || W.count.eaq) eaqTick(dt); // (hydrated electrons, 1.29 item 59; in 3-D too)
+  xqKicks(); // (slow charged ones: their pulls, 1.40.1)
   if (W.d3) return moveExos3(dt, id0); // (3-D, 1.24)
   if (W.muBound && W.muBound.length) muBoundTick(dt);
   if (W.muAtoms && W.muAtoms.length) muoniumTick(dt);
@@ -30441,6 +30761,7 @@ function moveExos(dt, id0) {
       else if (!(kept && W.wall === 'reflect')) { exoLeaves(o); continue; } // (a slow muon would stop in the wall's matter: kept in instead)
       else if (Math.abs(o.x) > hw) { o.x = Math.sign(o.x) * (2 * hw - Math.abs(o.x)); o.ux = -o.ux; } // (muonic hydrogen, slow and neutral, bounces off the walls as atoms do)
       if (Math.abs(o.y) > hh) { o.y = Math.sign(o.y) * (2 * hh - Math.abs(o.y)); o.uy = -o.uy; }
+      if (o._xq && W.wall === 'reflect') xqWallFix(o); // (1.40.1)
     }
     if (d.ps && !dec && clock > 0 && psMatter(o, clock)) continue; // (positronium in matter: pick-off, spin conversion, 1.27)
     if (o.spin && RP.mu) muSpinTurn(o, clock * h / dt / o.gam); // (μSR: the μ⁺'s spin precesses, in its own time, up to its decay, 1.27)
@@ -30468,7 +30789,14 @@ function moveExos(dt, id0) {
   return nXb;
 }
 function flyExo(o, h) {
-  const mu = o.m / PHYS.AMU_MEV, x0 = o.x, y0 = o.y;
+  const x0 = o.x, y0 = o.y;
+  if (o._xq) xqFly(o, h, exoDrift); else exoDrift(o, h); // (slow and charged: pulled on its way, 1.40.1)
+  exoTrack(o);
+  if (o.q && o.v > 0) exoIonize(o, x0, y0); // (charged: it ionizes what it passes, and slows)
+  if (o.q && o.v > 0 && !o.dead) exoScatter(o, x0, y0); // (and is turned a little by every nucleus it passes, 1.15)
+}
+function exoDrift(o, h) {
+  const mu = o.m / PHYS.AMU_MEV;
   let rem = h;
   for (let k = 0; k < 64 && rem > 1e-15; k++) {
     let s = rem, om = 0;
@@ -30478,9 +30806,6 @@ function flyExo(o, h) {
     if (om) [o.ux, o.uy] = turn2(o.ux, o.uy, -om * s / 2);
     rem -= s;
   }
-  exoTrack(o);
-  if (o.q && o.v > 0) exoIonize(o, x0, y0); // (charged: it ionizes what it passes, and slows)
-  if (o.q && o.v > 0 && !o.dead) exoScatter(o, x0, y0); // (and is turned a little by every nucleus it passes, 1.15)
 }
 function exoTrack(o) {
   const t = o.trk, n = t.pts.length;
@@ -30561,7 +30886,14 @@ function decayExo3(o) {
   } else log('nuc', `Decay: ${txt}`);
 }
 function flyExo3(o, h) {
-  const mu = o.m / PHYS.AMU_MEV, x0 = o.x, y0 = o.y, z0 = o.z, P = B3U[W.Bax3] || B3U.z, a = P[0], c = P[1];
+  const x0 = o.x, y0 = o.y, z0 = o.z;
+  if (o._xq) xqFly(o, h, exoDrift3); else exoDrift3(o, h); // (1.40.1)
+  exoTrack(o);
+  if (o.q && o.v > 0) exoIonize3(o, x0, y0, z0);
+  if (o.q && o.v > 0 && !o.dead) exoScatter3(o, x0, y0, z0);
+}
+function exoDrift3(o, h) {
+  const mu = o.m / PHYS.AMU_MEV, P = B3U[W.Bax3] || B3U.z, a = P[0], c = P[1];
   let rem = h;
   for (let k = 0; k < 64 && rem > 1e-15; k++) {
     let s = rem, om = 0;
@@ -30571,9 +30903,6 @@ function flyExo3(o, h) {
     if (om) [o[a], o[c]] = turn2(o[a], o[c], -om * s / 2);
     rem -= s;
   }
-  exoTrack(o);
-  if (o.q && o.v > 0) exoIonize3(o, x0, y0, z0);
-  if (o.q && o.v > 0 && !o.dead) exoScatter3(o, x0, y0, z0);
 }
 /* The atoms within R of the segment (x0, y0, z0) → (x1, y1, z1), nearest the start first: [t, atom, distance]. */
 const _hits3 = [];
@@ -30697,6 +31026,7 @@ function moveExos3(dt, id0) {
       else if (Math.abs(o.x) > H[0]) { o.x = Math.sign(o.x) * (2 * H[0] - Math.abs(o.x)); o.ux = -o.ux; }
       if (Math.abs(o.y) > H[1]) { o.y = Math.sign(o.y) * (2 * H[1] - Math.abs(o.y)); o.uy = -o.uy; }
       if (Math.abs(o.z) > H[2]) { o.z = Math.sign(o.z) * (2 * H[2] - Math.abs(o.z)); o.uz = -o.uz; }
+      if (o._xq && W.wall === 'reflect') xqWallFix(o); // (1.40.1)
     }
     if (d.ps && !dec && clock > 0 && psMatter(o, clock)) continue; // (1.27)
     if (o.spin && RP.mu) muSpinTurn(o, clock * (o.stop ? 1 : h / dt) / o.gam); // (1.27)
@@ -31452,8 +31782,17 @@ function muCarry(olds, ps) {
     const B = o && o.muB; if (!B) continue;
     let q = null; for (const p of ps) if (p && p.k === NUC && !p.dead && !p.anti && p.Z >= 2 && !p.muB && (!q || p.Z > q.Z || (p.Z === q.Z && p.N > q.N))) q = p;
     if (!q) continue;
+    if (B.zx > 1 || (B.mus && B.mus.length > 1)) { // (several, 1.40.1: their bindings in the new nucleus, as many as it can hold; any past that leave with what they had)
+      const k = Math.min(muList(B).length, q.Z - 1), sq = xaSq(B.sp || 'mu-'), mus = [];
+      for (let j = 0; j < k; j++) mus.push({ Eb: j ? muLevelK(sq, q.Z, q.N, j) : xaLevel(sq, q.Z, q.N, 1), n: MU_SH(j), n0: muList(B)[j].n0 || 0 });
+      const lost = muList(B).slice(k).reduce((a, u) => a + MU_M * MEV - u.Eb, 0); if (lost) { W.ledger.escaped += lost; W.ledger.nuc += lost; }
+      q.muB = muSum(Object.assign({}, B), mus); q.m = atomMass(q); q.im = 1 / q.m; refresh(q); enforceValence(q, null);
+      d += B.m - lost - q.muB.m; o.muB = null;
+      const i = W.muBound.indexOf(o); if (i >= 0) W.muBound[i] = q; else W.muBound.push(q);
+      continue;
+    }
     const Eb = B.zx ? xaLevel(B.sp || 'mu-', q.Z, q.N, 1) : MU_EB(q.Z) * MEV;
-    q.muB = Object.assign({}, B, { m: MU_M * MEV - Eb, Eb }); if (B.zx) q.muB.n = 1;
+    q.muB = Object.assign({}, B, { m: MU_M * MEV - Eb, Eb }); if (B.zx) { q.muB.n = 1; q.muB.mus = [{ Eb, n: 1, n0: B.n0 || 0 }]; }
     q.m = atomMass(q); q.im = 1 / q.m; if (B.zx) { refresh(q); enforceValence(q, null); }
     d += B.m - q.muB.m; o.muB = null;
     const i = W.muBound.indexOf(o); if (i >= 0) W.muBound[i] = q; else W.muBound.push(q);
@@ -35333,8 +35672,21 @@ function spinArrow(ctx, x, y, s) {
 function muOrbit(ctx, p, x, y, rn) { // (1.28.1, the owner: "add the muon in all muonic atoms to particle view": a faint ring for its orbit, a little further out, and on the watching clock, W.rt, so it goes round in slow motion too; and in 3-D)
   const er = electronR(), R0 = rn + Math.max(2.5, 1.2 * er), th = W.at * 6 + p.id, sp = p.muB.sp || 'mu-';
   const c = sp === 'mu-' ? [110, 245, 200] : sp === 'pbar' ? hexc(PBAR_COL) : XP[sp] ? XP[sp].col : [110, 245, 200]; // (a pion's, kaon's or antiproton's in its own colour, 1.39.6: all were the muon's)
-  ctx.strokeStyle = rgba(c, 0.45); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R0, 0, Math.PI * 2); ctx.stroke();
-  drawSprite(ballSprite(sp === 'mu-' ? '#6ef5c8' : '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''), Math.max(1.5, er * (sp === 'pbar' ? 1.6 : 1.2))), x + R0 * Math.cos(th), y + R0 * Math.sin(th));
+  const spr = ballSprite(sp === 'mu-' || sp === 'mu+' ? '#6ef5c8' : '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''), Math.max(1.5, er * (sp === 'pbar' ? 1.6 : 1.2)));
+  const mus = p.muB.mus, k = mus && mus.length > 1 ? mus.length : 1;
+  if (k === 1) {
+    ctx.strokeStyle = rgba(c, 0.45); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R0, 0, Math.PI * 2); ctx.stroke();
+    drawSprite(spr, x + R0 * Math.cos(th), y + R0 * Math.sin(th));
+    return;
+  }
+  // (several, 1.40.1: one ring for each shell they fill, two in the first, the rest further out, each muon spaced round its ring)
+  const sh = new Map(); for (const u of mus) sh.set(u.n || 1, (sh.get(u.n || 1) || 0) + 1);
+  const gap = Math.max(2, 0.9 * er);
+  for (const [n, m] of [...sh].sort((a, b) => a[0] - b[0])) {
+    const R = R0 + (n - 1) * gap * 1.6, w = th * (n === 1 ? 1 : 0.6 / n);
+    ctx.strokeStyle = rgba(c, 0.45); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+    for (let j = 0; j < m; j++) { const a = w + 2 * Math.PI * j / m; drawSprite(spr, x + R * Math.cos(a), y + R * Math.sin(a)); }
+  }
 }
 function drawFlashes(rt) {
   if (R.lite) { W.flashes.length = 0; return; }
@@ -41792,7 +42144,7 @@ function copySelection() {
   let cx = 0, cy = 0; for (const p of ps.concat(xs)) { cx += p.x; cy += p.y; } for (const ob of obs) { cx += (ob.x0 + ob.x1) / 2; cy += (ob.y0 + ob.y1) / 2; } cx /= ps.length + xs.length + obs.length; cy /= ps.length + xs.length + obs.length;
   let cz = 0; if (W.d3 && ps.length + xs.length) { for (const p of ps.concat(xs)) cz += p.z; cz /= ps.length + xs.length; } // (3-D: the depths too, about their middle)
   const idx = new Map(ps.map((p, i) => [p, i]));
-  const parts = ps.map(p => ({ k: p.k, Z: p.Z, N: p.N, ne: p.ne, anti: !!p.anti, mu: !!p.mu, muB: p.muB ? (p.muB.zx ? Object.assign({}, p.muB, { lines: p.muB.lines ? p.muB.lines.map(l => l.slice()) : null }) : true) : false, dx: p.x - cx, dy: p.y - cy, dz: W.d3 ? p.z - cz : 0, rd: p.k === NUC ? p.rd : 0.15, el: p.el })); // (mu, muB: muonium pasted as hydrogen and a muonic atom as a plain one, 1.26)
+  const parts = ps.map(p => ({ k: p.k, Z: p.Z, N: p.N, ne: p.ne, anti: !!p.anti, mu: !!p.mu, muB: p.muB ? (p.muB.zx ? Object.assign({}, p.muB, { lines: p.muB.lines ? p.muB.lines.map(l => l.slice()) : null, mus: p.muB.mus ? p.muB.mus.map(u => Object.assign({}, u)) : undefined }) : true) : false, dx: p.x - cx, dy: p.y - cy, dz: W.d3 ? p.z - cz : 0, rd: p.k === NUC ? p.rd : 0.15, el: p.el })); // (mu, muB: muonium pasted as hydrogen and a muonic atom as a plain one, 1.26)
   const bonds = [];
   for (const p of ps) for (const bd of p.bonds) { const i = idx.get(bd.a), j = idx.get(bd.b); if (i !== undefined && j !== undefined && bd.a === p) bonds.push([i, j, bd.order]); }
   // working parts (transistors, gates, memory cells) whose atoms are all in the selection go with it, wired and in the
@@ -41831,7 +42183,7 @@ function pasteClip(wx, wy, wz = 0) { // (wz: 3-D)
   if (W.parts.length + c.parts.length > MAX_PARTS) { log('tool', `Paste: no room for ${c.parts.length.toLocaleString('en-US')} more particles (the limit is ${MAX_PARTS.toLocaleString('en-US')}; Settings → Max particles)`); return; }
   const zOf = (q) => (W.d3 ? wz + (q.dz || 0) : 0); // (3-D: at the depth pasted at; a copy from a flat world goes in flat, at that depth)
   const made = c.parts.map(q => q.k === NUC ? (q.mu && q.Z === 1 && q.N === 0 ? addMuonium(wx + q.dx, wy + q.dy, 0, 1, 0, q.ne, zOf(q)) : addNuc(q.Z, q.N, q.ne, wx + q.dx, wy + q.dy, 0, 0, q.anti, zOf(q))) : addLepton(q.k, wx + q.dx, wy + q.dy, 0, 0, zOf(q)));
-  c.parts.forEach((q, i) => { const p = made[i]; if (q.muB && p && p.Z >= 2) { const Eb = q.muB.zx ? q.muB.Eb : MU_EB(p.Z) * MEV; p.muB = q.muB.zx ? Object.assign({}, q.muB, { lines: q.muB.lines ? q.muB.lines.map(l => l.slice()) : null }) : { m: MU_M * MEV - Eb, Eb }; p.m = atomMass(p); p.im = 1 / p.m; if (q.muB.zx) refresh(p); (W.muBound || (W.muBound = [])).push(p); } }); // (an exotic atom of the realistic-particle switch keeps what it is, 1.27) // (a muonic atom's copy keeps its muon, made again: 1.26)
+  c.parts.forEach((q, i) => { const p = made[i]; if (q.muB && p && p.Z >= 2) { const Eb = q.muB.zx ? q.muB.Eb : MU_EB(p.Z) * MEV; p.muB = q.muB.zx ? Object.assign({}, q.muB, { lines: q.muB.lines ? q.muB.lines.map(l => l.slice()) : null, mus: q.muB.mus ? q.muB.mus.map(u => Object.assign({}, u)) : undefined }) : { m: MU_M * MEV - Eb, Eb }; p.m = atomMass(p); p.im = 1 / p.m; if (q.muB.zx) refresh(p); (W.muBound || (W.muBound = [])).push(p); } }); // (an exotic atom of the realistic-particle switch keeps what it is, 1.27) // (a muonic atom's copy keeps its muon, made again: 1.26)
   for (const [i, j, o] of c.bonds) if (made[i] && made[j]) addBond(made[i], made[j], o);
   // a clear spot near the pointer (as the Place tool finds one); none within a few radii of the group: nothing is pasted,
   // rather than copies landing on top of what is there (which would fly apart hot)
@@ -42816,12 +43168,20 @@ function inspectBuild(box, p, pinned) {
     if (p.ne > 0 && unpairedOf(p) > 0) pills += `<span class="pill em">paramagnetic</span>`;
     if (FERRO[p.Z] && (p.tLocal || 0) < FERRO[p.Z][0]) pills += `<span class="pill em">ferromagnetic (Curie ${FERRO[p.Z][0]} K)</span>`;
     if (p.anti) pills += `<span class="pill" style="color:${PBAR_COL};border-color:${PBAR_COL}">antimatter: annihilates on contact with matter</span>`;
-    if (p.muB && p.muB.zx) { // (an exotic atom of the realistic-particle switch: its state, the lines its cascade gave off, 1.27)
+    if (p.muB && p.muB.zx === 1) { // (an exotic atom of the realistic-particle switch: its state, the lines its cascade gave off, 1.27)
       const I = xaInfo(p), ch = ELEMENTS[p.Z - 1], lines = (I.lines || []).slice().sort((u, v) => v[0] - u[0]).slice(0, 4); // (the strongest lines first)
       pills += `<span class="pill hot">muonic atom: a μ⁻ in its 1s orbit (n = 1), mean life here ${fmtTime(I.tau)}</span>`;
       kv.push(['Muon', `bound by ${fmtE(I.Eb)} in 1s, ${Math.round(207 * xaMred('mu-', p.Z, p.N) / MU_M)} times closer in than a 1s electron; ${I.from ? `came over from ${I.from} into n = ${I.n0}` : `caught into n = ${I.n0}`}; captured by the nucleus (μ⁻ + p → n + ν) ${Math.round(100 * I.cap)}% of the time, else it decays in orbit (μ⁻ → e⁻ ν̄ₑ νμ)`]);
       kv.push(['Cascade', `${lines.length ? 'X-rays ' + lines.map(l => `${fmtE(l[0])} (${l[1]}→${l[2]})`).join(', ') : 'no X-rays'}${I.aug ? `; ${I.aug} Auger electron${I.aug > 1 ? 's' : ''}` : ''}`]);
       kv.push(['Chemistry', `its electrons see Z − 1 = ${p.Z - 1}: to the outside an atom of ${ch.name.toLowerCase()} (its valence, bonds and size)`]);
+    } else if (p.muB && p.muB.zx > 1) { // (several muons, 1.40.1)
+      const k = p.muB.zx, mus = muList(p.muB), ch = ELEMENTS[p.Z - k], an = p.muB.sp === 'mu+', mu = an ? 'μ⁺' : 'μ⁻', [lc, ld] = muRates(p.Z, p.N);
+      const by = new Map(); for (const u of mus) by.set(u.n, (by.get(u.n) || 0) + 1);
+      const lines = (p.muB.lines || []).slice().sort((u, v) => v[0] - u[0]).slice(0, 4);
+      pills += `<span class="pill hot">${k} ${mu} in orbit: ${[...by].sort((a, b) => a[0] - b[0]).map(([n, m]) => `${m} in n = ${n}`).join(', ')}; each lives about ${fmtTime(1 / (lc + ld))} in 1s</span>`;
+      kv.push(['Muons', mus.map((u, j) => `${ordinal(j + 1)} ${fmtE(u.Eb)} (n = ${u.n})`).join(', ') + `; each sees the nucleus less the muons inside it and part of those beside it; one at a time they decay or are taken by the nucleus`]);
+      kv.push(['Cascade', `${lines.length ? 'X-rays ' + lines.map(l => `${fmtE(l[0])} (${l[1]}→${l[2]})`).join(', ') : 'no X-rays'}${p.muB.aug ? `; ${p.muB.aug} Auger electron${p.muB.aug > 1 ? 's' : ''}` : ''}`]);
+      kv.push(['Chemistry', `its electrons see Z − ${k} = ${p.Z - k}: to the outside ${p.ne ? 'an atom' : 'an ion'} of ${ch.name.toLowerCase()}`]);
     } else if (p.muB) { const [lc, ld] = muRates(p.Z, p.N); pills += `<span class="pill hot">muonic atom: a μ⁻ in its innermost orbit, mean life ${fmtTime(1 / (lc + ld))}</span>`; kv.push(['Muon', `bound by ${fmtE(p.muB.Eb)}, 207 times closer in than a 1s electron; captured by the nucleus (μ⁻ + p → n + ν) ${Math.round(100 * lc / (lc + ld))}% of the time, else it decays in orbit`]); } // (a muonic atom showed as a plain atom, 1.26 bug fix)
     if (p.ne > 0) {
       kv.push([p.anti ? 'Positrons' : 'Electrons', `${p.ne} (${configString(p.Z, p.ne)})`]);
@@ -43791,7 +44151,7 @@ const SAVE_KINDS = new Set([NUC, ELEC, POS]);
    radiation flight with its energy and direction: a tenth entry), the bonds among them and the magnets, the energy books,
    the beam sources and (rebuilt from the setup) its apparatus, 1.30. Not kept: light, beam particles in flight, and chips'
    circuits (their atoms are saved as atoms). */
-const xmOf = (ps) => { const xm = []; ps.forEach((p, i) => { const B = p.muB; if (B && B.zx) xm.push([i, B.Eb, B.zx, B.n0 || 0, B.aug || 0, B.lines || [], B.from || '']); }); return xm.length ? { xm } : {}; }; // (exotic atoms of the realistic-particle switch, 1.27: older readers open them as 0.51's muonic atoms)
+const xmOf = (ps) => { const xm = []; ps.forEach((p, i) => { const B = p.muB; if (B && B.zx) xm.push([i, B.Eb, B.zx, B.n0 || 0, B.aug || 0, B.lines || [], B.from || '', B.sp || 'mu-', muList(B).map(u => [u.Eb, u.n, u.n0 || 0])]); }); return xm.length ? { xm } : {}; }; // (exotic atoms of the realistic-particle switch, 1.27: older readers open them as 0.51's muonic atoms)
 const musOf = (ps) => { const m = []; ps.forEach((p, i) => { if (p.mu && Array.isArray(p.spin)) m.push([i, ...p.spin, p.eSpin || 0]); }); return m.length ? { mus: m } : {}; }; // (muons' spins of the Muonium-as-hydrogen switch, 1.27: older readers ignore them; only a muonium atom's: a free electron as a wave packet has a spin too, ±1, 1.28.1 bug)
 const isoOf = (ps) => { const iso = []; ps.forEach((p, i) => { if (p.iso) iso.push([i, p.iso.lev, p.iso.t12]); }); return iso.length ? { iso } : {}; }; // (isomers of Realistic particles 6, 1.27: their level and half-life; older readers open the ground state)
 /* (1.30, bug B5) What a saved world lost: its energy books (every ledger started again at 0 on loading, so the total
@@ -43876,8 +44236,11 @@ function worldFromJSON(d) {
   }
   if (Array.isArray(d.xm)) for (const q of d.xm) { // (an exotic atom of the realistic-particle switch: its binding, its electrons seeing Z − 1, its cascade, 1.27)
     if (!Array.isArray(q)) continue; const p = made[q[0]];
-    if (!p || !p.muB || !Number.isFinite(q[1]) || !(q[1] > 0) || q[2] !== 1) continue;
-    p.muB = { m: MU_M * MEV - q[1], Eb: q[1], sp: 'mu-', n: 1, zx: 1, n0: +q[3] || 0, aug: +q[4] || 0, lines: Array.isArray(q[5]) ? q[5].filter(l => Array.isArray(l) && l.length === 3 && l.every(Number.isFinite)) : null, from: typeof q[6] === 'string' ? q[6].slice(0, 8) : '' };
+    if (!p || !p.muB || !Number.isFinite(q[1]) || !(q[1] > 0) || !Number.isInteger(q[2]) || q[2] < 1 || q[2] > Math.max(1, p.Z - 1)) continue;
+    const sp = q[7] === 'mu+' ? 'mu+' : 'mu-', k = q[2]; // (1.40.1: the antiatoms' μ⁺, and several muons each with its own binding)
+    let mus = Array.isArray(q[8]) && q[8].length === k && q[8].every(u => Array.isArray(u) && u.length === 3 && u.every(Number.isFinite) && u[0] > 0) ? q[8].map(u => ({ Eb: u[0], n: Math.max(1, Math.round(u[1])), n0: u[2] })) : null;
+    if (!mus) mus = k === 1 ? [{ Eb: q[1], n: 1, n0: +q[3] || 0 }] : Array.from({ length: k }, (_, j) => ({ Eb: j ? muLevelK('mu-', p.Z, p.N, j) : xaLevel('mu-', p.Z, p.N, 1), n: MU_SH(j), n0: +q[3] || 0 }));
+    p.muB = muSum({ sp, n0: +q[3] || 0, aug: +q[4] || 0, lines: Array.isArray(q[5]) ? q[5].filter(l => Array.isArray(l) && l.length === 3 && l.every(Number.isFinite)) : null, from: typeof q[6] === 'string' ? q[6].slice(0, 8) : '' }, mus);
     p.m = atomMass(p); p.im = 1 / p.m; refresh(p);
   }
   if (Array.isArray(d.mus)) for (const q of d.mus) { const p = Array.isArray(q) ? made[q[0]] : null; if (p && p.mu && q.length === 5 && q.every(Number.isFinite)) { p.spin = q.slice(1, 4); p.eSpin = q[4] > 0 ? 1 : q[4] < 0 ? -1 : 0; } } // (muonium's muon spin and electron spin, 1.27)

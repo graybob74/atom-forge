@@ -285,7 +285,8 @@ function atomMass(p) {
    a muon bound inside them (p.muB.zx), so muonic carbon is to the outside an atom of charge 5 and takes boron's table
    entries (valence, bonds, size, electronegativity, ionization energies). Without zx it is Z: every atom as before. */
 const zChem = (p) => (p.muB && p.muB.zx ? p.Z - p.muB.zx : p.Z);
-const elSym = (p) => (p.muB && p.muB.zx ? 'μ' + ELEMENTS[p.Z].sym : p.el.sym); // (its symbol: the nucleus's, marked, though p.el is the element its electrons see)
+const muPre = (p) => 'μ' + (p.muB.zx > 1 ? String(p.muB.zx).replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[d]) : ''); // (μ, or μ₇ for seven: 1.40.1)
+const elSym = (p) => (p.muB && p.muB.zx ? muPre(p) + ELEMENTS[p.Z].sym : p.el.sym); // (its symbol: the nucleus's, marked, though p.el is the element its electrons see)
 function refresh(p) {
   if (p.k !== NUC) return;
   W.dirty++;
@@ -1056,6 +1057,7 @@ function speciesLabel(p) {
   if (p.Z === 0) return 'n';
   if (linked(p)) return isoFormula(molecule(p));
   if (p.mu) return p.ne === 0 ? 'μ⁺' : 'Mu' + (p.q ? sup((Math.abs(p.q) > 1 ? Math.abs(p.q) : '') + (p.q > 0 ? '+' : '-')) : ''); // (1.12: muonium, Mu⁻ muonide; bare, a μ⁺)
+  if (p.ne === 0 && p.muB && p.muB.zx) return muPre(p) + (p.anti ? nucSymA(p.Z, p.N, true) : nucSym(p.Z, p.N)) + (p.q ? sup((Math.abs(p.q) > 1 ? Math.abs(p.q) : '') + (p.q > 0 ? '+' : '-')) : ''); // (a bare nucleus holding muons: their count and the charge left, 1.40.1)
   if (p.anti && p.ne === 0) return p.Z === 1 && p.N === 0 ? 'p̄' : nucSymA(p.Z, p.N, true) + sup((p.Z > 1 ? p.Z : '') + '-');
   if (p.ne === 0) {
     if (p.Z === 1 && p.N === 0) return 'p⁺';
@@ -3159,6 +3161,7 @@ function computeForces1() {
   }
   if (W.objs.length) objForces(mdI, nmd); // (placed objects: soft walls on the atoms' edges, props.js)
   toolForces();
+  if (W.exo.length && RP.exo) xqForcesNuc(); // (slow charged unstable particles pull the atoms, 1.40.1: hep.js)
   leptonExtras(true);
   if (WAVE.n) waveForces(true); // (Experimental: electrons as waves, 1.15)
   if (_profOn) _tAfter += performance.now() - tp;
@@ -3220,6 +3223,7 @@ function leptonExtras(total) {
   const hasE = hasEfield();
   const t = W.tool, pull = t && t.active && t.type === 'pull', g = W.grab, gp = g && g.p && g.p.k !== NUC && !g.p.dead ? g.p.i : -1;
   const mdLI = _mdLI, nL = _nmdL, DEAD = S.dead, FAST = S.fast, RAD = S.rad, Q = S.q, X = S.x, Y = S.y, VX = S.vx, VY = S.vy, M = S.m, GX = S.gx, GY = S.gy, FX = S.fx, FY = S.fy, OBJ = S.obj;
+  if (W.exo.length && RP.exo) xqForcesLep(total); // (slow charged unstable particles pull the free leptons, 1.40.1: hep.js)
   if (!hasE && !pull && gp < 0) return; // (nothing to add)
   if (W.d3) { leptonExtras3(total, t, pull, g, gp, hasE); return; }
   for (let q = 0; q < nL; q++) {
@@ -7556,6 +7560,8 @@ function chooseDt() {
   if (zoned) for (const s of W.sources) if (s.count > 0 && s.rate > 0) dt = Math.min(dt, 0.9 / s.rate); // (an injector sends in one particle a step)
   if (_stiff > 0) dt = Math.min(dt, 0.15 / Math.sqrt(_stiff));
   if (_mdL.length) dt = Math.min(dt, KMAX * innerDt());
+  if (RP.exo) for (const o of W.exo) if (o._xq && !o.dead) dt = Math.min(dt, xqDt(o)); // (slow charged ones near a charge, 1.40.1)
+  if (RP.exo && _xqNdt < dt) dt = _xqNdt; // (an atom falling toward one, 1.40.1)
   for (const o of W.exo) if (!o.dead && o.v > 0 && !hypoKept(o)) dt = Math.min(dt, (o.xb && zoned ? 1.5 : 0.04 * Math.min(W.box.w, W.box.h)) / o.v); // (in a beam: as beams in an accelerator, 1.15) unstable particles in flight at near c: steps short enough that they cross the box in dozens of steps, not one
   return Math.max(DT_MIN, dt);
 }
@@ -7589,6 +7595,7 @@ function innerDt() {
     if (a > 0) dt = Math.min(dt, Math.sqrt(0.04 / a)); // at most 0.02 Å off its course from its acceleration
   }
   if (_stiffL > 0) dt = Math.min(dt, 0.15 / Math.sqrt(_stiffL));
+  if (_xqLdt < dt) dt = _xqLdt; // (near a slow charged unstable particle, 1.40.1: hep.js)
   const g = W.grab; // grabbed electron: its spring and damping
   if (g && g.p && g.p.k !== NUC && !g.p.dead && !g.p.fast) dt = Math.min(dt, 0.2 * g.p.m / Math.max(g.p.m, GRAB_M));
   return Math.max(DT_MIN, dt);
@@ -7608,6 +7615,7 @@ function innerDt3() { // (3-D: speeds and accelerations in three directions; a m
     if (a > 0) dt = Math.min(dt, Math.sqrt(0.04 / a));
   }
   if (_stiffL > 0) dt = Math.min(dt, 0.15 / Math.sqrt(_stiffL));
+  if (_xqLdt < dt) dt = _xqLdt; // (1.40.1)
   // (bug fix 7 after 1.25: two free leptons sweeping past each other at hundreds of Å/tu cross their soft core, 0.2 Å, in
   // less than an inner step's LEP_STEP; the step must resolve the pass (3% of the core's crossing time: 10% left 29 eV, 3% 2 eV, 1% 0.3 eV), or each
   // close pass gains or loses eV: eight electrons put down in a 1 Å cluster drifted by 30–120 eV in 3-D)
@@ -9098,6 +9106,7 @@ function stepPlain(dt) {
   else if (W.box.tw !== W.box.w || W.box.th !== W.box.h) moveWalls(dt); else { W.box.uw = 0; W.box.uh = 0; }
   // particles added from outside, or switched between MD and ballistic flight at the end of the last step
   rpMark(0);
+  if (RP.exo && W.exo.length) xqSnap(); else { _xqU = null; _xqS0 = null; } // (1.40.1: the charges the step begins with, hep.js)
   const boCh = (BO.on || BO.any) && boSync(); // (continuous bond orders: who takes part, 1.13)
   const wvCh = (WAVE.on || WAVE.n) && waveSync(true); // (electrons as waves: who is a packet, 1.15)
   if (FW.on || FW.n) { fwSync(); fwPre(); } // (electrons as full waves: who is a wave, and what events changed in their potential, 1.32 item 76)
@@ -9123,6 +9132,7 @@ function stepPlain(dt) {
   if (_profOn) tp = performance.now();
   outerB(dt);
   if (BO.any) boDqB(dt);
+  if (RP.exo && W.exo.length) xqMark(); // (slow charged unstable particles: their pull where the atoms' motion has left it, 1.40.1)
   if (_profOn) { _tBath += performance.now() - tp; _rpT = performance.now(); }
   // the events the force pass found come after the closing kick (0.65), when every velocity belongs to the same moment
   // as the positions: a reaction or bond judged and paid half a kick early created or lost that half kick's work
@@ -9155,6 +9165,7 @@ function stepPlain(dt) {
   else if (W.exo.length > 1) muAtomMark(); // (muonic atoms meet each other in any case, 1.39.6)
   const tX = _profOn ? performance.now() : 0;
   const nXb = moveExos(dt, id0) || 0;
+  if (W.exo.length && RP.exo && (_xqRN.length || _xqRL.size || _xqRF.size || _xqAny)) xqRefresh(); // (their pull on the atoms from where they flew to, 1.40.1)
   if (_profOn) PROF.exo += performance.now() - tX; // (the unstable particles' flight, inside 'walls': the benchmark names it, 1.39.1)
   if (RP.exm) exoMeet();
   if (W.exo.length > 1) muAtomMeet(); // (1.39.6)
@@ -9242,6 +9253,7 @@ function stepPlain(dt) {
     for (let i = 0; i < n; i++) { const si = PI[i]; if (DEAD[si] === 0) { if (j !== i) { PI[j] = si; ps[j] = ps[i]; } j++; } else freeSlot(ps[i]); }
     if (j !== n) { ps.length = j; _piN = j; }
   }
+  if (_xqU !== null) xqClose(); // (1.40.1)
   rpMark(7);
   return dt;
 }
@@ -9815,6 +9827,7 @@ function totalEnergy0() {
     if (!(p.k === NUC && p.Z === 0) && !p.rad && !p.fast) { md.push(p); if (mags) pe += magU(p, kTm); if (p.qi) pe += qeqSelf(p); }
   }
   for (const o of W.exo) if (!o.dead) ke += o.KE; // unstable particles in flight (their rest mass is in the nuclear ledger)
+  if (W.exo.length && RP.exo) pe += xqEnergy(); // (slow charged ones' pulls, 1.40.1: hep.js)
   if (BO.any) ke += boDqKE(); // (continuous bond orders: the electron counts' motion, 1.20)
   const boE = BO.any ? boPass(false) : 0; // (continuous bond orders: first, as it sets the members' partial charges from where they are, 1.16)
   if (WAVE.n) pe += waveEnergy(); // (Experimental: electrons as waves)

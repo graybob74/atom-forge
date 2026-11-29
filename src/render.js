@@ -1644,8 +1644,21 @@ function spinArrow(ctx, x, y, s) {
 function muOrbit(ctx, p, x, y, rn) { // (1.28.1, the owner: "add the muon in all muonic atoms to particle view": a faint ring for its orbit, a little further out, and on the watching clock, W.rt, so it goes round in slow motion too; and in 3-D)
   const er = electronR(), R0 = rn + Math.max(2.5, 1.2 * er), th = W.at * 6 + p.id, sp = p.muB.sp || 'mu-';
   const c = sp === 'mu-' ? [110, 245, 200] : sp === 'pbar' ? hexc(PBAR_COL) : XP[sp] ? XP[sp].col : [110, 245, 200]; // (a pion's, kaon's or antiproton's in its own colour, 1.39.6: all were the muon's)
-  ctx.strokeStyle = rgba(c, 0.45); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R0, 0, Math.PI * 2); ctx.stroke();
-  drawSprite(ballSprite(sp === 'mu-' ? '#6ef5c8' : '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''), Math.max(1.5, er * (sp === 'pbar' ? 1.6 : 1.2))), x + R0 * Math.cos(th), y + R0 * Math.sin(th));
+  const spr = ballSprite(sp === 'mu-' || sp === 'mu+' ? '#6ef5c8' : '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''), Math.max(1.5, er * (sp === 'pbar' ? 1.6 : 1.2)));
+  const mus = p.muB.mus, k = mus && mus.length > 1 ? mus.length : 1;
+  if (k === 1) {
+    ctx.strokeStyle = rgba(c, 0.45); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R0, 0, Math.PI * 2); ctx.stroke();
+    drawSprite(spr, x + R0 * Math.cos(th), y + R0 * Math.sin(th));
+    return;
+  }
+  // (several, 1.40.1: one ring for each shell they fill, two in the first, the rest further out, each muon spaced round its ring)
+  const sh = new Map(); for (const u of mus) sh.set(u.n || 1, (sh.get(u.n || 1) || 0) + 1);
+  const gap = Math.max(2, 0.9 * er);
+  for (const [n, m] of [...sh].sort((a, b) => a[0] - b[0])) {
+    const R = R0 + (n - 1) * gap * 1.6, w = th * (n === 1 ? 1 : 0.6 / n);
+    ctx.strokeStyle = rgba(c, 0.45); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+    for (let j = 0; j < m; j++) { const a = w + 2 * Math.PI * j / m; drawSprite(spr, x + R * Math.cos(a), y + R * Math.sin(a)); }
+  }
 }
 function drawFlashes(rt) {
   if (R.lite) { W.flashes.length = 0; return; }
