@@ -2033,7 +2033,7 @@ list). Each fails on cc8a0fd (no exports, no wasmIn; grow: 0 module passes, 0.38
 added), mbdump.js, qeqdump.js. Suites run alone here: t_lint, t_wasm, t_threads (the threaded 3-D list the same as one
 thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left to the main session.
 
-## 1.39.6 (not yet released)
+## 1.40.0 (released 2026-11-28; built as 1.39.6)
 
 - **Free protons, neutrons and electrons drawn half as big outside the particle view** (the owner, 2026-11-27: "free
   protons, neutrons, and electrons should be drawn smaller in normal mode"; "particles visually overlapping … just
