@@ -955,6 +955,22 @@ PARTS.madehypo = async (page, check) => { // (1.39.6: hypothetical particles mad
   check(hyp.length >= 2 && tag('black hole') && tag('WIMP') && rows.some(r => r.includes('WIMP') && r.includes('stable')) && !rows.some(r => r.includes('pion') && r.includes('hypothetical')),
     `1.39.6 hypothetical particles made in collisions (${hyp.join(', ')}) are listed in Made here, tagged "hypothetical" (a pion is not), a WIMP's life as stable`, '1.39.6 madehypo: ' + JSON.stringify({ hyp, rows }));
 };
+PARTS.clearprod = async (page, check) => { // (1.39.6: Clear chamber in the collider panel: the products go, the machine, beams and target stay)
+  const out = {};
+  for (const [kind, a, b, E] of [['linear', 'p', 'pbar', 1e9], ['ring', 'pos', 'e', 2e9], ['fixed', 'p', 'p', 1e9]]) {
+    const X = load('all', { seed: 3 }), W = X.W;
+    X.PRESETS[kind === 'linear' ? 'linac' : 'ring'].build(); X.setupCollider(kind, a, b, E); X.settleOverlaps(); W.baseSpf = W.simPerFrame;
+    for (let f = 0; f < 3000 && !(W.collider.hits > 3 || (W.collider.sent || 0) > 2 && W.parts.some(p => !p.dead && !p.beam && !p.tgt)); f++) X.simFrame(1 / 60, 1e9);
+    const cnt = () => ({ beams: W.parts.filter(p => !p.dead && p.beam).length + W.exo.filter(o => !o.dead && o.xb).length, tgt: W.parts.filter(p => !p.dead && p.tgt).length, prod: W.parts.filter(p => !p.dead && !p.beam && !p.tgt).length + W.exo.filter(o => !o.dead && !o.xb).length + W.rays.length + W.flights.length + W.tracks.filter(t => !t.beam).length });
+    const b0 = cnt(), made = JSON.stringify(W.collider.made || {}), n = X.clearProducts(), b1 = cnt();
+    out[kind] = { before: b0, after: b1, n, kept: !!W.collider && JSON.stringify(W.collider.made || {}) === made };
+  }
+  let own = null; if (!page) { const { openPage } = require('./browser'); own = await openPage({ viewport: { width: 1280, height: 860 }, settle: 800 }); page = own.page; }
+  out.page = await page.evaluate(async () => { const w = (ms) => new Promise(r => setTimeout(r, ms)); loadPreset('linac'); await w(1500); const had = !!W.collider, btn = $('bClearProd'); btn.click(); const left = W.parts.filter(p => !p.dead && !p.beam && !p.tgt).length; const o = { had, btn: !!btn, shown: !!btn && btn.offsetParent !== null, still: !!W.collider, left }; loadPreset('empty'); return o; });
+  if (own) { if (own.errors.length) check(false, '', '1.39.6 clearprod page errors: ' + own.errors.join(' | ')); await own.browser.close(); }
+  const ok = ['linear', 'ring', 'fixed'].every(k => out[k].before.prod > 0 && out[k].after.prod === 0 && out[k].after.beams === out[k].before.beams && out[k].after.tgt === out[k].before.tgt && out[k].kept) && out.fixed.before.tgt > 0 && out.page.had && out.page.btn && out.page.still && out.page.left === 0;
+  check(ok, `1.39.6 Clear chamber (the collider panel): the products go (linear ${out.linear.n}, ring ${out.ring.n}, fixed target ${out.fixed.n}, with light and tracks), the collider, its beams, its target and the list of what was made stay`, '1.39.6 clearprod: ' + JSON.stringify(out));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

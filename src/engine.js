@@ -9758,6 +9758,20 @@ function eraseAt(x, y, R) {
   return n;
 }
 
+/* Clear chamber (the collider panel, 1.39.6; the owner: "add a "clear chamber" button for colliders that removes products
+   because empty chamber removes the collider"). What the collisions made goes, as the eraser takes it (what it carried
+   leaves with it): particles, unstable particles, light, kept tracks, the strings and plasma pictures; the machine,
+   its beams (p.beam, o.xb: in flight or circulating) and a fixed target's atoms (p.tgt) stay, and so do the tallies
+   (the collider's list and Made here: a record of what was made). Returns how many things went. */
+function clearProducts() {
+  let n = 0;
+  for (const p of W.parts) if (!p.dead && !p.beam && !p.tgt) { kill(p); n++; }
+  for (const o of W.exo) if (!o.dead && !o.xb) { o.dead = true; o.fate = 'erased'; n++; }
+  n += W.rays.length + W.flights.length; W.rays.length = 0; W.flights.length = 0;
+  { let j = 0; for (const t of W.tracks) if (t.beam) W.tracks[j++] = t; W.tracks.length = j; }
+  W.flashes.length = 0; if (W.strings) W.strings.length = 0; if (W.qgp) W.qgp.length = 0;
+  return n;
+}
 /* ------------------------------------------------------------------ direct manipulation from the inspector */
 /* These are external work done by the user (like a laser or an electron gun), so they don't conserve energy. */
 function userIonize(p) {

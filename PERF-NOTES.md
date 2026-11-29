@@ -2120,6 +2120,13 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
   The others (WIMP, axion, strangelet, …) are only placed, and placed particles of any kind are not "made". Their rows
   now carry a "hypothetical" tag, as the collider's list groups them, and a WIMP's infinite life reads "stable" (it
   read "mean life ∞"). Check: f_139 `madehypo`.
+- **Clear chamber** (the owner: "add a "clear chamber" button for colliders that removes products because empty chamber
+  removes the collider"). The collider panel's new button (`clearProducts`, engine.js) removes what the collisions made,
+  as the eraser takes it: particles and unstable particles that are not a beam (`p.beam`, `o.xb`) or a fixed target's
+  atoms (`p.tgt`), light (rays and photons in flight), kept tracks other than the beams', the strings and plasma
+  pictures. The machine, its beams and target, and the lists of what was made, stay. Measured: a 1 GeV p p̄ linear
+  collider 38 products removed, its 8 beam particles kept, collisions going on after; a 2 GeV e⁺e⁻ ring 400 photons
+  and the tracks; a fixed-target ring 10 products, its target kept. Check: f_139 `clearprod`.
 - **Bug fix: π-stacking in 3-D hung on H₂.** `ringType` asked a hydrogen's partner whether it was a ring carbon, and an
   H₂'s partner is the other hydrogen, which asked back: the stack overflowed (found turning Maximum realism on in 3-D
   with two H₂). It asks only a carbon now. Check: f_139 `ringh2`.

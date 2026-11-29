@@ -3841,6 +3841,7 @@ function bindLab() {
       if (b && b.dataset.q === 'pick' && v) { QV.pick = v.dataset.v; QV.key = ''; renderInspect(); } }); }
   $('bClear').onclick = () => { undoMark('Empty the chamber'); clearWorld(); W.hist = { t: [], T: [], bath: [] }; R.sel = null; log('tool', 'Chamber emptied'); renderInspect(); };
   $('bSrcClear').onclick = () => { W.sources.length = 0; W.lasers.length = 0; };
+  $('bClearProd').onclick = () => { const n = clearProducts(); if (R.sel && R.sel.dead) R.sel = null; if (R.selX && R.selX.o && R.selX.o.dead) R.selX = null; R.msel.clear(); log('tool', n ? `Chamber cleared: ${n.toLocaleString('en-US')} product${n === 1 ? '' : 's'} removed; the collider and its beams stay` : 'Chamber cleared: nothing to remove'); W.dirty++; renderInspect(); }; // (1.39.6)
 }
 function setBathT(T) { W.T = clamp(T, 1, 1e9); }
 function applyE() {
