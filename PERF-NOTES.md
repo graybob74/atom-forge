@@ -5630,6 +5630,19 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
       (insulated runs), the step size a muon needs near a bare nucleus, the cost at the particle cap, and the muonic
       lifetimes with more than one muon (each muon's capture rate with the nuclear charge the others leave).
 
+126. **Exotic particles in flight feel the heat bath** (the owner, 2026-11-29: "and exotic things aren't affected by the
+   heat bath either"). What the game does now (Node harness, empty box, 300 K, bath on, 4000 steps, 153 tu): an argon atom
+   fired at 5 eV is cooled to 0.008 eV (about kT/3, as the bath does); flying exotic particles fired at 5 eV are not:
+   a WIMP and an axion keep 5.000 eV, a strangelet ends at 6.7 eV, muonic hydrogen at 2.9 (slowed only by what it hits).
+   Why: the bath (the thermostat's friction and random kicks, `W.gamma`, `W.T`) acts on the atoms of the store only;
+   the unstable and hypothetical particles in flight (`W.exo`, hep.js) fly straight between events. What is realistic:
+   the bath stands for the medium round the box, and a particle feels it as far as it meets matter, so exotic atoms
+   (μp, μd, μt, positronium, antihydrogen), slow charged particles (μ, π, K, Σ, Ξ, Ω and their antiparticles) and
+   strangelets and other strongly interacting hypotheticals would be cooled and warmed as atoms are, while WIMPs, axions,
+   neutrinos and the like stay untouched (they barely interact; the game is right for them now). Plan: below a
+   threshold (a few eV, the thermal range), the same Langevin friction and kicks on their momentum, each kick's energy
+   booked to the bath exactly as the atoms' are; above it as now. A physics-model change: waits for "build it".
+
 **Bug test (2026-11-08, the owner: "You are now a bug tester").** Every setup run 90 frames in the headless page with a
 save/load round trip and the Inspect cards; 24 rounds of random placing (12 particles of any kind) and firing (4 shots,
 1 eV–10 TeV) in 16 setups with random Realistic-particles switches; every event function wrapped for its energy books
