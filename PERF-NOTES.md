@@ -5632,7 +5632,7 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
 
 126. **Exotic particles in flight feel the heat bath** (the owner, 2026-11-29: "and exotic things aren't affected by the
    heat bath either"). What the game does now (Node harness, empty box, 300 K, bath on, 4000 steps, 153 tu): an argon atom
-   fired at 5 eV is cooled to 0.008 eV (about kT/3, as the bath does); flying exotic particles fired at 5 eV are not:
+   fired at 5 eV is cooled to thermal energies (0.008 eV at the end; kT is 0.026); flying exotic particles fired at 5 eV are not:
    a WIMP and an axion keep 5.000 eV, a strangelet ends at 6.7 eV, muonic hydrogen at 2.9 (slowed only by what it hits).
    Why: the bath (the thermostat's friction and random kicks, `W.gamma`, `W.T`) acts on the atoms of the store only;
    the unstable and hypothetical particles in flight (`W.exo`, hep.js) fly straight between events. What is realistic:
