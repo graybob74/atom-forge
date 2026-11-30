@@ -2033,7 +2033,7 @@ list). Each fails on cc8a0fd (no exports, no wasmIn; grow: 0 module passes, 0.38
 added), mbdump.js, qeqdump.js. Suites run alone here: t_lint, t_wasm, t_threads (the threaded 3-D list the same as one
 thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left to the main session.
 
-## 1.40.1 (not yet released)
+## 1.41.0 (released 2026-11-29; built as 1.40.1)
 
 - **Any negative particle that can orbit a nucleus does, pulled in by its charge** (item 125, the owner: "Build it all",
   2026-11-29; a physics-model change). With Realistic particles → exotic atoms on (`RP.exo`):
