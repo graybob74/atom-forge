@@ -1354,6 +1354,22 @@ PARTS.xqpage = async (page, check) => { // (1.40.1 item 125: an atom holding sev
   const okA = (r) => /^8:7:\d+:1122222:1$/.test(r.s0) && r.inspect && r.pasted === r.s0 + ' ' + r.s0 && r.saved === r.pasted && r.undo === r.pasted && !r.err && r.drawn > 0;
   check(okA(out.flat) && okA(out.d3), `1.40.1 item 125: seven muons in one oxygen (${out.flat.s0}) in Inspect (shell by shell, each muon's binding), copied, saved and undone with every muon, drawn in both views, flat and 3-D`, '1.40.1 xqpage: ' + JSON.stringify(out));
 };
+PARTS.exobath = async (page, check) => { // (1.41.1 item 126: exotic particles in flight feel the heat bath, those that meet matter; its exchanges booked)
+  const r = {};
+  for (const d3 of [false, true]) {
+    for (const sp of ['muP', 'slet', 'mono', 'Rg', 'wimp', 'axion']) {
+      const X = load('all', { seed: 3 }), W = X.W; X.PRESETS.empty.build(); if (d3) { X.setBox(20, 20); X.world3d(20); } X.RP.exo = true;
+      W.T = 300; W.gamma = 0.05; W.decayOn = false;
+      const os = []; for (let i = 0; i < 6; i++) os.push(X.addExo(sp, -8 + 3 * i, (i % 2) * 4, 1, Math.cos(i), Math.sin(i)));
+      X.forcesNoEvents(); const books = () => X.totalEnergy().total - W.ledger.nuc + W.ledger.bath, E0 = books(); let s = 0, n = 0, worst = 0;
+      for (let i = 0; i < 40000 && W.t < 300; i++) { W.dt = X.chooseDt(); X.step(W.dt); worst = Math.max(worst, Math.abs(books() - E0)); if (W.t > 100) { n++; for (const o of os) s += o.KE; } }
+      r[(d3 ? '3d ' : '') + sp] = { T: +(s / n / os.length / (X.PHYS.KB * (d3 ? 1.5 : 1))).toFixed(0), books: +worst.toExponential(1) };
+    }
+  }
+  const hot = ['muP', 'slet', 'mono', 'Rg'].flatMap(k => [r[k], r['3d ' + k]]), cold = ['wimp', 'axion'].flatMap(k => [r[k], r['3d ' + k]]);
+  const ok = hot.every(o => o.T > 200 && o.T < 420 && o.books < 1e-6) && cold.every(o => o.T > 7000);
+  check(ok, `1.41.1 item 126: in a 300 K bath, muonic hydrogen, strangelets, monopoles and R-hadrons fired at 1 eV settle at ${hot.map(o => o.T).join(', ')} K (flat, 3-D; six of each, mean from 100 to 300 tu), the bath's exchanges booked (${Math.max(...hot.map(o => o.books))} eV); WIMPs and axions keep their 1 eV`, '1.41.1 exobath: ' + JSON.stringify(r));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

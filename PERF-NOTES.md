@@ -2033,6 +2033,26 @@ list). Each fails on cc8a0fd (no exports, no wasmIn; grow: 0 module passes, 0.38
 added), mbdump.js, qeqdump.js. Suites run alone here: t_lint, t_wasm, t_threads (the threaded 3-D list the same as one
 thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left to the main session.
 
+## 1.41.1 (not yet released)
+
+- **Exotic particles in flight feel the heat bath** (item 126, the owner: "build it", 2026-11-29; a physics-model
+  change). Before: the bath (Langevin friction and kicks, `W.gamma`, `W.T`) acted on the atoms only; flying exotic
+  particles kept their energy (300 K, 153 tu: an argon atom fired at 5 eV cooled to thermal energies, a WIMP and an axion
+  kept 5.000 eV, a strangelet ended at 6.7, muonic hydrogen at 2.9). Now (hep.js `exoBath`, both movers): a particle
+  that meets matter (exotic atoms, charged particles, hadrons, the hypotheticals that interact: strangelets, R-hadrons,
+  monopoles, glueballs, sexaquarks, leptoquarks), as slow as an atom the bath still holds (below `V_FAST_ON`, 25 Å/tu:
+  a muon below 35 eV, μp below 350 eV, positronium below 0.34 eV), gets the atoms' Langevin step on its velocity; the
+  ones that barely touch matter (`EXO_NOBATH`: WIMPs, neutralinos, axions, dark photons, Z′, sterile and heavy
+  neutrinos, millicharged particles, micro black holes) none. What the bath gives is taken from it (`ledger.bath`).
+  Measured (six of each fired at 1 eV, 300 K, mean from 100 to 300 tu; 2-D wants kT, 3-D 1.5 kT): μp 276 K flat,
+  331 K 3-D; strangelets 299, 329; monopoles 299, 322; R-hadrons 341, 354 (the spread is the few independent samples
+  a 20 tu bath time gives); books to 1×10⁻¹³ eV; WIMPs and axions keep 1 eV. The monopole (10⁷ MeV) needed γ − 1 and
+  its speed worked without cancellation (1 − 1/γ² lost the last digits of its 10¹³ eV rest energy: it settled at 10
+  times too cold, then 9 times too hot, before). Setups: only `mucf` changes (its μd and μt atoms are cooled; tools/
+  fingerprint.js, all 72, before and after); its stored switches-off fingerprints in `f_rp1` and `f_feat1` updated.
+  Check: `f_139` `exobath`. Tests run: `f_139` (all), `f_rp1`, `f_rp2`, `f_rp3`, `f_feat1`, `f_swx`, `f_hep126`,
+  `f_127x`, `f_1371`, `f_138`, `f_125n`, `t_hep`, `t_energy` (only the known `f_rp1` store and `f_feat1` scan misses).
+
 ## 1.41.0 (released 2026-11-29; built as 1.40.1)
 
 - **Any negative particle that can orbit a nucleus does, pulled in by its charge** (item 125, the owner: "Build it all",
@@ -5641,7 +5661,7 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
    strangelets and other strongly interacting hypotheticals would be cooled and warmed as atoms are, while WIMPs, axions,
    neutrinos and the like stay untouched (they barely interact; the game is right for them now). Plan: below a
    threshold (a few eV, the thermal range), the same Langevin friction and kicks on their momentum, each kick's energy
-   booked to the bath exactly as the atoms' are; above it as now. A physics-model change: waits for "build it".
+   booked to the bath exactly as the atoms' are; above it as now. Built in 1.41.1 (the owner: "build it", 2026-11-29): see that section.
 
 **Bug test (2026-11-08, the owner: "You are now a bug tester").** Every setup run 90 frames in the headless page with a
 save/load round trip and the Inspect cards; 24 rounds of random placing (12 particles of any kind) and firing (4 shots,

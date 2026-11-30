@@ -2844,6 +2844,25 @@ function exoPull(o, h) {
   o.KE = pm * pm / (Math.sqrt(pm * pm + mc2 * mc2) + mc2); // (√(p²c² + m²c⁴) − mc², without the cancellation)
   exoSpeed(o);
 }
+/* (1.41.1, item 126; the owner: "exotic things aren't affected by the heat bath either") The heat bath stands for the
+   matter round the box, and an atom feels it as the friction and random kicks of Langevin's equation (outerB). A
+   particle in flight feels it as far as it meets matter: exotic atoms (μp, positronium, protonium, pionium), charged
+   particles, hadrons and the hypotheticals that interact (strangelets, R-hadrons, monopoles, glueballs, sexaquarks,
+   leptoquarks) the same way as an atom, while it is as slow as an atom the bath still holds (V_FAST_ON: faster ones fly
+   on as fast atoms do); those that barely touch matter (WIMPs, neutralinos, axions, dark photons, Z′, sterile and heavy
+   neutrinos, millicharged particles, micro black holes) not at all. What the bath gives is taken from it (ledger.bath),
+   as the path-integral rings' thermostat books it. */
+const EXO_NOBATH = new Set(['wimp', 'neut', 'axion', 'Ap', 'Zp', 'nuS', 'HNL', 'mCP', 'mCPb', 'BH']);
+function exoBath(o, h) {
+  if (o.dead || o.xb || o.stop || o.xaDone || !(o.v < V_FAST_ON) || EXO_NOBATH.has(o.sp)) return;
+  const d = XP[o.sp]; if (!d || d.res) return;
+  const mu = o.m / PHYS.AMU_MEV, c1 = Math.exp(-W.gamma * h), c2 = Math.sqrt(Math.max(0, 1 - c1 * c1)), sg = Math.sqrt(PHYS.KB * W.T / mu), d3 = W.d3;
+  const k0 = o.KE / (o.m * MEV), K0 = o.KE, v = PHYS.C * Math.sqrt(k0 * (k0 + 2)) / (1 + k0), vx = c1 * v * o.ux + c2 * sg * gauss(), vy = c1 * v * o.uy + c2 * sg * gauss(), vz = d3 ? c1 * v * (o.uz || 0) + c2 * sg * gauss() : 0;
+  const vm = Math.sqrt(vx * vx + vy * vy + vz * vz);
+  if (vm > 0) { o.ux = vx / vm; o.uy = vy / vm; if (d3) o.uz = vz / vm; }
+  const b2 = Math.min(vm / PHYS.C, 0.999999) ** 2, sq = Math.sqrt(1 - b2); o.KE = o.m * MEV * b2 / (sq * (1 + sq)); o.gam = 1 / sq; o.v = vm; // (γ − 1 and the speed without the cancellations that lost a monopole's 10¹³ eV rest energy's last digits: exoSpeed's 1 − 1/γ²)
+  W.ledger.bath -= o.KE - K0; // (the bath gave it, or took it)
+}
 function exoSpeed(o) { const g = 1 + o.KE / (o.m * MEV); o.gam = g; o.v = PHYS.C * Math.sqrt(Math.max(0, 1 - 1 / (g * g))); }
 /* Lab › Time › "Let the shortest-lived show" (W.minShow 1 or 2): a particle that would decay before it is seen (a
    resonance within a proton's width, a π⁰ or Σ⁰ within nanometres) is held until it has flown a few ångströms or a
@@ -3087,6 +3106,7 @@ function moveExos(dt, id0) {
     const d = XP[o.sp], x0 = o.x, y0 = o.y;
     if (dec && exoHeld(o)) { dec = false; h = dt; o.wait = true; } // (held to be seen: it flies the whole step, and may decay in a later one)
     if (W.tool && W.tool.active && !o.xb) exoPull(o, h); // (the Push/Pull tool, 1.39.6)
+    if (W.gamma > 0 && h > 0) exoBath(o, h); // (the heat bath, 1.41.1 item 126)
     if ((d.hypo || d.remnant) && !o.xb && W.wall !== 'open') { if (hypoFly(o, d, h)) continue; } // (kept in a closed box, in short steps, 1.39.1 item 105)
     else if (o.xb) { moveExoBeam(o, h); nXb++; } else flyExo(o, h);
     if (W.objs.length && !o.xb && !o._sub && objExo(o, x0, y0)) continue; // (placed objects: props.js)
@@ -3349,6 +3369,7 @@ function moveExos3(dt, id0) {
     if (dec && exoHeld(o)) { dec = false; h = dt; o.wait = true; }
     if (o.stop) h = 0; // (at rest: it waits for its decay)
     if (W.tool && W.tool.active && !o.xb && h > 0) exoPull(o, h); // (the Push/Pull tool, 1.39.6)
+    if (W.gamma > 0 && h > 0) exoBath(o, h); // (the heat bath, 1.41.1 item 126)
     const x0 = o.x, y0 = o.y, z0 = o.z;
     if (o.xb) nXb++;
     if ((d.hypo || d.remnant) && !o.xb && W.wall !== 'open') { if (hypoFly(o, d, h)) continue; } // (kept in a closed box, in short steps, 1.39.1 item 105)
