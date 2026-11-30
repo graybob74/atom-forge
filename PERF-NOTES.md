@@ -2033,7 +2033,7 @@ list). Each fails on cc8a0fd (no exports, no wasmIn; grow: 0 module passes, 0.38
 added), mbdump.js, qeqdump.js. Suites run alone here: t_lint, t_wasm, t_threads (the threaded 3-D list the same as one
 thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left to the main session.
 
-## 1.41.1 (not yet released)
+## 1.42.0 (released 2026-11-29; built as 1.41.1)
 
 - **Exotic particles in flight feel the heat bath** (item 126, the owner: "build it", 2026-11-29; a physics-model
   change). Before: the bath (Langevin friction and kicks, `W.gamma`, `W.T`) acted on the atoms only; flying exotic
