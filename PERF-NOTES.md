@@ -5662,6 +5662,28 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
    neutrinos and the like stay untouched (they barely interact; the game is right for them now). Plan: below a
    threshold (a few eV, the thermal range), the same Langevin friction and kicks on their momentum, each kick's energy
    booked to the bath exactly as the atoms' are; above it as now. Built in 1.41.1 (the owner: "build it", 2026-11-29): see that section.
+127. **A higher particle limit in the desktop app: one to two million** (the owner, 2026-11-30, after asking what a
+   metal filling the largest box, 2000 × 1400 nm, would take: "Add the higher limit to the list"). Not built. The
+   limit is 100,000 (Settings → Particle limit), which fills a 71 × 71 nm patch of flat copper, 0.18% of that box;
+   the whole box is about 56 million atoms (copper settles 2.4 Å apart in the flat game, 5.0 Å² an atom).
+   - *Measured* (2026-11-30, main at 1.42.0, the 2-core test machine, one thread, the WebAssembly kernel on, flat
+     copper at 300 K, `Pairs` metals): 4,900 / 19,600 / 78,400 atoms take 5.0 / 22.4 / 89.2 ms a step, 1.0 to 1.1 µs an
+     atom a step, a straight line; the step is 0.41 fs. Memory 3.3 to 4.5 kB an atom (20, 64, 349 MB), most of it the
+     particle objects, not the typed arrays.
+   - *What one to two million would cost as the game is*: 4 to 8 GB of memory, and on the owner's 16 threads about 0.1
+     to 0.2 s a step if it scales as his 20,000-atom benchmark does (1.96 ms a step, water: an estimate, not measured
+     on metal or at that size). So a slideshow that can be left running, not a live game: a picosecond is 2,440 steps.
+   - *What stands in the way, to be measured before building*: the browser (a tab's memory; the kernel's WebAssembly
+     memory is made 128 MB at once and holds 12,000 atoms in 17.5 MB), so the desktop app only, where the limit
+     choice would show the larger values; memory an atom (the particle objects: a store without them for plain bonded
+     atoms is the real work); everything that walks every particle each frame in JavaScript (drawing, readouts,
+     saves, undo's snapshots, the neighbour-list rebuild's worst case); drawing more atoms than pixels (density, not
+     discs); saves of a gigabyte. A first step that costs little: measure 250,000 and 500,000 in the desktop app as
+     it is and see what breaks first.
+   - *Not this item*: the whole box (56 million atoms: about 200 GB as stored now and 5 s a step on 16 threads; it
+     needs a compact store past WebAssembly's 4 GB and the forces on the graphics card, against the no-WebGPU rule
+     and the finding that the card's doubles are not the processor's to the bit). A repeating patch with wrap-around
+     walls already stands in for the inside of an endless sheet.
 
 **Bug test (2026-11-08, the owner: "You are now a bug tester").** Every setup run 90 frames in the headless page with a
 save/load round trip and the Inspect cards; 24 rounds of random placing (12 particles of any kind) and firing (4 shots,
