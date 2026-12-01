@@ -2033,7 +2033,17 @@ list). Each fails on cc8a0fd (no exports, no wasmIn; grow: 0 module passes, 0.38
 added), mbdump.js, qeqdump.js. Suites run alone here: t_lint, t_wasm, t_threads (the threaded 3-D list the same as one
 thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left to the main session.
 
-## 1.42.1 (not yet released)
+## 1.43.0 (released 2026-11-30; built as 1.42.1)
+
+Release: Fill for everything (item 128 whole) and the desktop app's particle limit of up to two million (item 127).
+The whole suite (`tools/runtests.sh`, 85 jobs, 84 min on the 2-core test machine): 70 pass, `f_135` and `t_select` on
+their second try alone. 15 fail, and the same 15 fail on 1.42.0 on this machine, run for the comparison, each on the
+same checks: `t_features` (10), `t_threads` (4, the in-app benchmark), `t_settings` (3), `f_rp7` (2), and one each in
+`t_3d`, `t_collider`, `f_126q`, `f_126x`, `f_rp1`, `f_rp5`, `f_feat1`, `f_134`, `f_136`, `f_1281`, `f_set1271`. Two
+checks differ by chance, not by the build: `t_features`' 0.91 (a prism's light caught waiting, looked for every 50 ms
+for 10 s) missed here and passed on 1.42.0 in the suite, and missed on both when run alone (1.42.0 once, this build
+twice); 1.42.0 missed `t_features`' strings/plasma and `t_collider`'s nif, which pass here. None of the 15 is in what
+this release changed; they are this test machine's (no GPU, two cores), not looked into here.
 
 - **Fill for the rest: 3-D, salts, molecules, ions and bare nuclei** (the rest of planned item 128; the owner,
   2026-11-30: "add the rest of the fills then release"). Place → Count → Fill is now offered for everything Place
