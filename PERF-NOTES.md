@@ -2035,6 +2035,49 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
 
 ## 1.42.1 (not yet released)
 
+- **Fill for the rest: 3-D, salts, molecules, ions and bare nuclei** (the rest of planned item 128; the owner,
+  2026-11-30: "add the rest of the fills then release"). Place → Count → Fill is now offered for everything Place
+  puts down except antimatter, lone particles and the tiny objects, in the flat game and in 3-D:
+  - *An element in 3-D*: a face-centred cubic crystal at the neighbour distance where a 4 × 4 × 4-cell block has the
+    least energy (`LAT_A3`, 103 elements): copper 2.352 Å (flat sheet 2.506; real copper 2.556), argon 3.835, sodium
+    3.312. A 4 nm cube takes 5,324 copper atoms, each with twelve neighbours 2.352 Å off; with no bath 298 → 143 K
+    in 100 steps (an undistorted crystal sharing its motion with its springs), books to 0.004 eV in 200.
+  - *Ions and bare nuclei* go on the atom's own lattice (flat or 3-D) and then push each other apart, as charges of
+    one sign do: 825 Na⁺ at 3.53 Å, 294 → 811 K in 60 steps; 1,950 bare helium nuclei 300 → 44,800 K in 100.
+  - *A salt of two single-atom ions* (the library's NaCl, KCl, LiF): a checkerboard in the flat game, rock salt in
+    3-D, with as many of one ion as of the other (`LAT_S`). NaCl 2.893 Å flat and 2.836 in 3-D (real: 2.82), KCl
+    3.062 and 3.042 (3.15), LiF 1.959 and 2.121 (2.01).
+    - *Found on the way: a salt's energy against its spacing is not one valley.* Charges act to 6 Å, so the energy
+      has a kink wherever a shell of neighbours crosses that distance (rock salt: 2.45 and 2.68 Å), and what a block
+      prefers depends on its size: a 6 × 6 × 6 block is lowest at 2.683 Å, exactly on a kink, and a 14 × 14 × 14 one
+      at 2.55 (−4.48 eV an ion; −3.97 at 2.70; −4.12 at 2.85). Laid at 2.683 a crystal went 294 → 2,009 K in 200
+      steps with the books 80 eV open; at 2.55, 300 → 477 K and 5 eV open: the ions' own heat carries pairs across
+      the 6 Å. In the next valley, 2.85 Å, 300 → 182 K and the books shut (−0.07 eV). So `tools/latgen.js` takes
+      every valley of a block big enough to be mostly inside (flat 16 × 16, 3-D 10 × 10 × 10), lowest first, and
+      keeps the first in which a crystal laid at 300 K with no bath is no hotter after 120 steps. This is the known
+      step in the Coulomb energy at the cutoff (Known limits), met in a crystal; nothing in the force field changed.
+    - *Slow, as ions are*: a step takes 14 ms at 1,080 ions, 110 to 290 ms at 2,000 to 2,700 in 3-D, and 5.6 s at
+      28,566 in the flat game (near the square of the number: not Fill's doing, but Fill makes it easy to reach).
+  - *A molecule*: in the flat game as the library draws it, in rows of boxes its own width and height plus a gap,
+    every other row half a box along; the gap is where a 5 × 5 patch has the least energy (`LAT_G`, 0.6 to 5.4 Å
+    tried; 146 of the 168: water 2.07 Å, methane 2.42, benzene 1.88, CO₂ 3.29). The 22 with no lowest point in that
+    range (the molecular ions, which only push apart, and HNO₃, BH₃NH₃, PCl₅, POCl₃, NaOH, glycerol, acetylcholine,
+    SnCl₄, FeCl₃) and molecules built by the player go 3.2 Å apart. A 12 × 8 nm box takes 987 waters (2,961 atoms,
+    1,974 bonds); books −0.4 eV in 200 steps with no bath.
+    - *In 3-D* molecules go on a cubic lattice, each tipped at random as Place tips one, their centres twice the
+      molecule's radius plus the flat gap apart: that gap is not measured in 3-D. Water comes out 3.6 Å apart (0.64
+      of real water's density; the game's own Liquid water setup is 3.14 Å) and, with no bath, warms as its molecules
+      turn to each other (per atom 101 → 486 K in 200 steps; the Liquid water setup, its bath off, 102 → 771 K). The
+      bath, on in every ordinary world, takes that.
+  - *The area*: in the flat game as before. In 3-D a click fills the whole box; a drag fills the rectangle drawn on
+    the placing plane, through the whole box in the direction most nearly looked along (and in any direction the
+    two points do not differ in). Places already taken are looked up in three directions.
+  - *Measured, for the cost*: 100,000 copper atoms in 3-D (a 10.7 nm cube) in 0.26 s, the first forces 1.2 s, then
+    0.75 s a step on one thread; 33,333 waters (99,999 atoms) in the flat game in 0.5 s, 83 ms a step; 19,683 waters
+    in a 10 nm cube in 1.2 s (the tipping), 91 ms a step; 750 glucose in 0.28 s.
+  - Tests: `f_139` `fillrest` (salts, molecules, ions and bare nuclei, 3-D, and the page), `fill` as before but for
+    its last line (a molecule is now offered Fill).
+
 - **Fill: a sheet of an element over the box or a dragged rectangle** (planned item 128; the owner, 2026-11-30:
   "build it"). Place → Count has a fourth choice, Fill, when an element's whole atom is picked (the flat game): a
   click lays its atoms on a triangular lattice over the whole box, a drag over the rectangle drawn; places within
@@ -2052,8 +2095,7 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
     the first forces 1.2 s, then 1.1 to 1.8 s a step on one thread. With no bath a filled sheet at 297 K goes to
     130 K in 300 steps: atoms placed moving on an undistorted lattice share their motion with its springs (a half,
     less a little at the free edges); the bath, on in every ordinary world, brings it back.
-  - *Not done*: 3-D (Fill is not offered there: a crystal in depth is its own lattice to find), ions, bare nuclei,
-    molecules and salts. An element that does not hold a sheet (hydrogen, oxygen, the halogens) is laid at its
+  - *Not done here* (done in the entry above): 3-D, ions, bare nuclei, molecules and salts. An element that does not hold a sheet (hydrogen, oxygen, the halogens) is laid at its
     least-energy spacing all the same and then does what it does: a million hydrogen atoms will pair up, 4.5 eV each.
   - Tests: `f_139` `fill` (the harness and the page). All of `f_139`, `t_regress` and `t_page` pass (`t_page` on its
     second try, the first missing only its slow-motion-button check); the whole suite was not run. `tests/load.js` no
@@ -5758,8 +5800,8 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
      and the finding that the card's doubles are not the processor's to the bit). A repeating patch with wrap-around
      walls already stands in for the inside of an endless sheet.
 128. **A tool that fills the box, or a dragged area, with a lattice of the chosen element** (the owner, 2026-11-30,
-   asked after item 127 whether to list it: "sure"). Built in 1.42.1 for the flat game (Place →
-   Count → Fill); left: 3-D, molecules and salts. As listed: Item 127 lets the desktop app hold two million
+   asked after item 127 whether to list it: "sure"). Built in 1.43.0 (Place → Count → Fill: elements, ions,
+   bare nuclei, salts and molecules, flat and 3-D); left: a gap for molecules measured in 3-D. As listed: Item 127 lets the desktop app hold two million
    particles, but nothing places that many: Place gives 100 a click, so a large sheet is made by copying a patch and
    pasting it several times.
    - *What it would do*: with an element chosen, lay its atoms on a lattice at the spacing they settle at (flat copper:
