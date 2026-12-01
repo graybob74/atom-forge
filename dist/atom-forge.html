@@ -1761,7 +1761,7 @@ body.mo .cost { transition: background-color 0.2s ease, color 0.2s ease; }
     <div class="sbox">
     <section class="sgroup spane" data-stab="perf">
       <div class="srow"><span>Particle limit</span><div class="seg" id="segMax" role="group" aria-label="Particle limit"><button data-v="2000">2k</button><button data-v="4000">4k</button><button data-v="8000">8k</button><button data-v="12000">12k</button><button data-v="20000">20k</button><button data-v="35000">35k</button><button data-v="50000">50k</button><button data-v="75000">75k</button><button data-v="100000">100k</button><button data-v="250000" data-big hidden>250k</button><button data-v="500000" data-big hidden>500k</button><button data-v="1000000" data-big hidden>1M</button><button data-v="2000000" data-big hidden>2M</button></div></div>
-      <p class="note" id="bigNote" hidden>250,000 to 2,000,000 are the desktop app’s alone (item 127): the page in a browser stops at 100,000. Measured with flat copper, a particle takes about 1.5 kB in the fast kernel’s memory (which holds 4 GB) and 0.5 to 0.9 kB beside it, so a million took 1.7 GB of the computer’s memory and two million 3.4 GB in a test without the page’s drawing; in 3-D, or with a longer reach, each takes three times as much (copper in 3-D: 4.6 kB), and when the kernel’s memory is full the slower JavaScript kernels take over and say so. A step takes about a millionth of a second a particle on one thread (flat; six in 3-D): a million atoms a second or so a step on one thread, a tenth of that on sixteen if it scales as smaller worlds do there, which has not been measured. Past 100,000 particles the readouts and Rewind’s keeping come less often where they are slow, so that they take a twentieth of the time at most.</p>
+      <p class="note" id="bigNote" hidden>250,000 to 2,000,000 are the desktop app’s alone (item 127; Place → Count → Fill lays that many): the page in a browser stops at 100,000. Measured with flat copper, a particle takes about 1.5 kB in the fast kernel’s memory (which holds 4 GB) and 0.5 to 0.9 kB beside it, so a million took 1.7 GB of the computer’s memory and two million 3.4 GB in a test without the page’s drawing; in 3-D, or with a longer reach, each takes three times as much (copper in 3-D: 4.6 kB), and when the kernel’s memory is full the slower JavaScript kernels take over and say so. A step takes about a millionth of a second a particle on one thread (flat; six in 3-D): a million atoms a second or so a step on one thread, a tenth of that on sixteen if it scales as smaller worlds do there, which has not been measured. Past 100,000 particles the readouts and Rewind’s keeping come less often where they are slow, so that they take a twentieth of the time at most.</p>
       <div class="srow"><span>Resolution</span><div class="seg" id="segRes" role="group" aria-label="Drawing resolution"><button data-v="sharp" title="At your screen's full resolution">Sharp</button><button data-v="standard" title="One drawn pixel per screen point">Standard</button><button data-v="fast" title="Three quarters resolution: softer, quickest">Fast</button></div></div>
       <div class="srow"><span>Priority</span><span class="prio"><small>Smooth</small><input type="range" id="setPrio" min="0" max="4" step="1" value="0" aria-label="Priority: smooth frame rate or simulation speed"><small>Fast</small><label class="check prioauto" title="Pick the position by itself, from how fast each would run this setup"><input type="checkbox" id="setPrioAuto"> Auto</label></span></div>
       <p class="note" id="setPrioV" aria-live="polite"></p>
@@ -2034,7 +2034,7 @@ body.mo .cost { transition: background-color 0.2s ease, color 0.2s ease; }
       <h4>Getting started</h4>
       <ul>
         <li>Pick an experiment at the top; press <kbd>Space</kbd> or ▶ to start it.</li>
-        <li>Tools are down the left (the letter under each is its key). Place puts down what is picked in the bar above the chamber; Elements… and Molecules… have the rest.</li>
+        <li>Tools are down the left (the letter under each is its key). Place puts down what is picked in the bar above the chamber; Elements… and Molecules… have the rest. With an element picked, Count → Fill lays a whole sheet of it: a click fills the box, a drag the rectangle drawn.</li>
         <li>Right-click anything (or press and hold on a touchscreen) for a quick menu.</li>
         <li>Lab: temperature, fields, walls. Inspect: what you click. Data: graphs, counts, spectra. Log: what happened. Physics: how it works.</li>
       </ul>
@@ -2744,6 +2744,12 @@ const OBJECT3_LIB = [
  b:[[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,6,1],[6,7,1],[7,8,1],[8,9,1],[9,10,1],[10,11,1],[11,12,1],[12,13,1],[13,14,1],[14,15,1],[15,16,1],[16,17,1],[17,18,1],[18,19,1],[19,20,1],[20,21,1],[21,22,1],[22,23,1],[23,24,1],[24,25,1],[25,26,1],[26,27,1],[27,28,1],[28,29,1],[29,30,1],[30,31,1],[31,32,1],[32,33,1],[33,34,1],[34,35,1],[35,36,1],[36,37,1],[37,38,1],[38,39,1],[39,40,1],[40,41,1],[41,42,1],[42,43,1],[43,44,1],[44,45,1],[45,46,1],[46,47,1],[47,48,1],[48,49,1],[49,50,1],[50,51,1],[51,52,1],[52,53,1],[53,54,1],[54,55,1],[55,56,1],[56,57,1],[57,58,1],[58,59,1],[59,60,1],[60,61,1],[61,62,1],[62,63,1],[63,64,1],[64,65,1],[65,66,1],[66,67,1],[67,68,1],[68,69,1],[69,70,1],[70,71,1],[71,72,1],[72,73,1],[73,74,1],[74,75,1],[75,76,1],[76,77,1],[0,78,1],[0,79,1],[0,80,1],[1,81,1],[1,82,1],[2,83,1],[2,84,1],[3,85,1],[3,86,1],[4,87,1],[4,88,1],[5,89,1],[5,90,1],[6,91,1],[6,92,1],[7,93,1],[7,94,1],[8,95,1],[8,96,1],[9,97,1],[9,98,1],[10,99,1],[10,100,1],[11,101,1],[11,102,1],[12,103,1],[12,104,1],[13,105,1],[13,106,1],[14,107,1],[14,108,1],[15,109,1],[15,110,1],[16,111,1],[16,112,1],[17,113,1],[17,114,1],[18,115,1],[18,116,1],[19,117,1],[19,118,1],[20,119,1],[20,120,1],[21,121,1],[21,122,1],[22,123,1],[22,124,1],[23,125,1],[23,126,1],[24,127,1],[24,128,1],[25,129,1],[25,130,1],[26,131,1],[26,132,1],[27,133,1],[27,134,1],[28,135,1],[28,136,1],[29,137,1],[29,138,1],[30,139,1],[30,140,1],[31,141,1],[31,142,1],[32,143,1],[32,144,1],[33,145,1],[33,146,1],[34,147,1],[34,148,1],[35,149,1],[35,150,1],[36,151,1],[36,152,1],[37,153,1],[37,154,1],[38,155,1],[38,156,1],[39,157,1],[39,158,1],[40,159,1],[40,160,1],[41,161,1],[41,162,1],[42,163,1],[42,164,1],[43,165,1],[43,166,1],[44,167,1],[44,168,1],[45,169,1],[45,170,1],[46,171,1],[46,172,1],[47,173,1],[47,174,1],[48,175,1],[48,176,1],[49,177,1],[49,178,1],[50,179,1],[50,180,1],[51,181,1],[51,182,1],[52,183,1],[52,184,1],[53,185,1],[53,186,1],[54,187,1],[54,188,1],[55,189,1],[55,190,1],[56,191,1],[56,192,1],[57,193,1],[57,194,1],[58,195,1],[58,196,1],[59,197,1],[59,198,1],[60,199,1],[60,200,1],[61,201,1],[61,202,1],[62,203,1],[62,204,1],[63,205,1],[63,206,1],[64,207,1],[64,208,1],[65,209,1],[65,210,1],[66,211,1],[66,212,1],[67,213,1],[67,214,1],[68,215,1],[68,216,1],[69,217,1],[69,218,1],[70,219,1],[70,220,1],[71,221,1],[71,222,1],[72,223,1],[72,224,1],[73,225,1],[73,226,1],[74,227,1],[74,228,1],[75,229,1],[75,230,1],[76,231,1],[76,232,1],[77,233,1],[77,234,1],[77,235,1]],
  z:[0.77,0.03,0.55,-0.12,0.21,-0.42,-0.84,0.26,-0.4,0.5,-0.19,-0.41,0.86,0.75,-0.47,-0.24,0.36,-0.53,0.2,-0.58,0.26,-0.4,0.35,-0.34,-0.72,0.36,-0.22,0.77,0.11,-0.66,0.22,-0.55,-0.11,-0.54,0.27,-0.38,0.41,-0.42,0.25,-0.76,-0.29,0.71,1.12,0.35,0.68,0.14,0.6,-0.37,0.2,-0.77,-1.37,-0.32,-0.93,0.12,-0.36,0.78,0.72,-0.1,0.34,-0.39,0.1,-0.45,0.22,-0.71,-0.02,0.79,-0.02,0.83,-0.05,0.46,-0.38,0.25,-0.55,0.25,-0.53,0.37,-0.39,0.55,0.67,0.34,1.83,-1.04,0.15,0.36,1.63,-1.21,0.17,-0.18,1.29,-1.35,0.23,-1.4,-1.55,0.76,1.01,-1.21,-0.84,0.75,1.44,-1.18,0.39,-1.1,-0.94,1.09,1.71,1.69,0.72,-0.77,-1.32,0.46,-1.18,1.32,0.57,-1.44,-0.83,0.41,1.16,-1.47,-0.94,0.38,1.26,-1.41,-0.5,0.33,1.39,0.26,-1.28,-1.06,-1.59,1.17,0.78,-0.57,-1.1,1.51,1.32,0.89,-0.59,-1.43,-1.18,0.69,1.05,-1.62,-0.47,0.98,-0.55,-0.49,-1.59,1.29,0.32,-0.51,-1.37,1.34,0.66,-0.73,-1.33,1.11,0.6,-1.09,-1.64,-1.18,0.15,0.28,1.6,2.18,1.05,0.63,-0.73,1.77,0.31,0.49,-0.95,0.7,1.59,-1.31,-0.61,1.13,0.47,-0.24,-1.6,-2.03,-2,0.31,0.34,-1.7,-1.41,0.53,0.94,-1.22,-0.68,0.9,1.7,1.76,0.41,0.03,-1.17,1.41,0.19,-0.25,-1.46,1.19,-0.2,-1.53,-0.3,0.62,1.09,-1.56,-1.12,-0.79,0.65,1.19,1.66,-0.81,-0.5,1.47,1.49,-1.07,-0.13,1.5,0.46,-0.46,-1.39,0.36,1.25,-0.79,-1.5,1.15,0.58,-0.92,-1.38,1.17,0.84,-0.88,-1.18,-0.02,1.02,1.32]}
 ];
+
+/* ---- lattice.gen.js ---- */
+/* Generated by tools/latgen.js: do not edit. The spacing (Å) at which a flat triangular sheet of each element's atoms
+   has the least energy in the game's force field (a 24 × 24 patch at rest): what the Place tool's Fill lays them at
+   (item 128). 103 elements. */
+const LAT_A = {1:2.863, 2:2.344, 3:2.721, 4:2.041, 5:4.083, 6:3.851, 7:3.661, 8:3.464, 9:3.345, 10:3.225, 11:3.528, 12:2.997, 13:2.572, 14:4.295, 15:4.147, 16:4.035, 17:3.947, 18:3.868, 19:4.315, 20:3.741, 21:3.226, 22:3.037, 23:2.904, 24:2.639, 25:2.638, 26:2.505, 27:2.391, 28:2.353, 29:2.506, 30:2.316, 31:2.593, 32:4.28, 33:4.23, 34:4.205, 35:4.189, 36:4.141, 37:4.677, 38:4.145, 39:3.606, 40:3.321, 41:3.113, 42:2.923, 43:2.79, 44:2.771, 45:2.695, 46:2.638, 47:2.752, 48:2.733, 49:3.018, 50:2.955, 51:4.42, 52:4.47, 53:4.5, 54:4.404, 55:5.187, 56:4.57, 57:3.929, 58:3.871, 59:3.853, 60:3.815, 61:3.777, 62:3.758, 63:3.757, 64:3.72, 65:3.682, 66:3.644, 67:3.644, 68:3.588, 69:3.606, 70:3.55, 71:3.55, 72:3.321, 73:3.226, 74:3.075, 75:2.866, 76:2.733, 77:2.676, 78:2.581, 79:2.581, 80:2.505, 81:3.083, 82:3.104, 83:3.146, 84:2.976, 85:4.75, 86:4.765, 87:5.527, 88:4.698, 89:4.081, 90:3.91, 91:3.796, 92:3.719, 93:3.606, 94:3.55, 95:3.416, 96:3.207, 97:3.189, 98:3.189, 99:3.132, 100:3.169, 101:3.284, 102:3.34, 103:3.056};
 
 /* ---- setshots.gen.js ---- */
 /* Generated by tools/setshots.js: pictures for Settings' preview pane and the main menu's first screen (key → WebP
@@ -43190,7 +43196,7 @@ const ICONS = {
   select: '<rect x="4" y="4" width="13" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="3 2.2"/><path d="m13.5 13.5 2.2 6.5 1.6-2.7 2.7-1.6z" fill="currentColor"/>',
 };
 const TOOLS = [
-  { id: 'place', name: 'Place', key: 'P', help: 'Click to place the selected particle, drag to spray.' },
+  { id: 'place', name: 'Place', key: 'P', help: 'Click to place the selected particle, drag to spray. Count \u2192 Fill: a sheet of the element over the box or a dragged rectangle.' },
   { id: 'grab', name: 'Grab', key: 'G', help: 'Drag a particle on a spring (directly while paused).' },
   { id: 'select', name: 'Select', key: 'T', help: 'Drag a box to select (Shift adds), drag the selection to move it. Ctrl+C / Ctrl+V copy and paste, Delete removes, Ctrl+A selects all.' },
   { id: 'pull', name: 'Push/Pull', key: 'U', help: 'Hold to pull in or push away everything nearby. Shift + wheel: its radius.' },
@@ -43611,7 +43617,7 @@ function buildToolOpts() {
       }
       h = `<span class="lbl">Placing</span><span><span class="swatch" style="background:${specColor(sp)}"></span> <b>${esc(specLabel(sp))}</b> <span class="help">${esc(specName(sp))}</span></span>
         ${savedIsoHTML()}${isoPickerHTML(sp)}${isObject(sp) ? `<span class="help">${MOLECULES[sp.mol].atoms.length} atoms, one per click. Keep the bath near room temperature or it falls apart.</span>`
-          : `<span data-g="count">${seg('Count', [[1, '1'], [5, '5'], [20, '20']].concat(MAX_PARTS >= 8000 ? [[100, '100']] : []), o.count)}</span><span data-g="rest">${seg('Moving', [['false', 'At the bath temperature'], ['true', 'At rest']], String(!!o.rest))}</span>`}`;
+          : `<span data-g="count">${seg('Count', [[1, '1'], [5, '5'], [20, '20']].concat(MAX_PARTS >= 8000 ? [[100, '100']] : [], fillOK(sp) ? [['fill', 'Fill']] : []), fillOK(sp) || o.count !== 'fill' ? o.count : 1)}</span>${o.count === 'fill' && fillOK(sp) ? `<span class="help">Click: a sheet of ${esc(specLabel(sp))} over the whole box, ${fillA(sp).toFixed(2)} Å apart, where nothing is yet. Drag: over the rectangle drawn. It stops at the particle limit.</span>` : ''}<span data-g="rest">${seg('Moving', [['false', 'At the bath temperature'], ['true', 'At rest']], String(!!o.rest))}</span>`}`;
       if (W.d3 && !isObject(sp)) h += `<span data-g="shape">${seg('Spread', [['plane', 'Plane'], ['sphere', 'Sphere']], o.shape || 'plane')}</span><span class="help">${(o.shape || 'plane') === 'sphere' ? 'Several at once go out through a ball round the point.' : 'Several at once spread across the plane.'}</span>`; // (1.33.1)
       if (W.d3) h += rangeCtl('oPD', 'Depth', -100, 100, Math.round(100 * P3.off / plane3Lim()), plane3Text()) + '<span class="help">The plane things go on (Shift + wheel); over an atom, they go against its near side.</span>'; // (3-D: the placing plane, 1.24)
       break;
@@ -44050,6 +44056,38 @@ function placeObject3(spec, x, y, z) {
   return ps;
 }
 const FLY_KINDS = new Set(['exo', 'nu', 'gamma']); // (unstable particles, neutrinos, light: not atoms; placed by placeFly)
+/* Place → Count → Fill (item 128): a sheet of one element's atoms on a triangular lattice over the box or a rectangle,
+   at the spacing where such a sheet has the least energy in the game's own force field (LAT_A, src/lattice.gen.js,
+   tools/latgen.js; an element without an entry: its contact distance), so that it starts at rest and does not ring.
+   Sites within 0.85 of a spacing of anything already there are left empty; it stops at the particle limit. The flat
+   game, whole atoms of an element (not ions, bare nuclei, molecules or objects): a crystal in 3-D is not built yet. */
+const fillOK = (sp) => !W.d3 && !!sp && sp.kind === 'atom' && !sp.bare && !sp.anti && !sp.charge && !!ELEMENTS[sp.Z];
+const fillA = (sp) => (typeof LAT_A !== 'undefined' && LAT_A[sp.Z]) || 2 * specSize(sp);
+function fillLattice(sp, xa, ya, xb, yb) {
+  if (!fillOK(sp)) return 0;
+  const a = fillA(sp), h = a * Math.sqrt(3) / 2, m = 0.6 * a, hw = W.box.w / 2 - m, hh = W.box.h / 2 - m;
+  const x0 = Math.max(Math.min(xa, xb), -hw), x1 = Math.min(Math.max(xa, xb), hw), y0 = Math.max(Math.min(ya, yb), -hh), y1 = Math.min(Math.max(ya, yb), hh);
+  const nx = Math.floor((x1 - x0 - a / 2) / a) + 1, ny = Math.floor((y1 - y0) / h) + 1;
+  if (!(nx > 0 && ny > 0)) { log('tool', 'Fill: the area is smaller than one atom\u2019s room'); return 0; }
+  // what is there already, by cells one spacing wide (looked at once, not once a site)
+  const near = 0.85 * a, key = (cx, cy) => (cx + 32768) * 65536 + (cy + 32768), cells = new Map(), put = (x, y) => { const k = key(Math.floor(x / a), Math.floor(y / a)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, y); };
+  for (const p of W.parts) if (!p.dead && p.x > x0 - a && p.x < x1 + a && p.y > y0 - a && p.y < y1 + a) put(p.x, p.y);
+  for (const x of W.exo) if (!x.dead && x.x > x0 - a && x.x < x1 + a && x.y > y0 - a && x.y < y1 + a) put(x.x, x.y);
+  const taken = (x, y) => { const cx = Math.floor(x / a), cy = Math.floor(y / a); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = cells.get(key(cx + i, cy + j)); if (c) for (let k = 0; k < c.length; k += 2) { const dx = c[k] - x, dy = c[k + 1] - y; if (dx * dx + dy * dy < near * near) return true; } } return false; };
+  const T = OPT.place.rest ? 0 : W.T, sx = (x1 - x0 - (nx - 1) * a - a / 2) / 2, sy = (y1 - y0 - (ny - 1) * h) / 2; let made = 0, skipped = 0, full = false; const nob = W.objs ? W.objs.length : 0;
+  for (let j = 0; j < ny && !full; j++) for (let i = 0; i < nx; i++) {
+    const x = x0 + sx + (i + 0.5 * (j & 1)) * a, y = y0 + sy + j * h;
+    if (cells.size && taken(x, y)) { skipped++; continue; }
+    if (nob) { let hit = false; for (let k = 0; k < nob && !hit; k++) hit = objDist(W.objs[k], x, y) < near; if (hit) { skipped++; continue; } } // (not on a placed object's edges)
+    if (W.parts.length >= MAX_PARTS) { full = true; break; }
+    const ps = spawnSpec(sp, x, y, T); if (!ps.length) { full = true; break; } made++;
+    if (OPT.place.rest) for (const p of ps) { p.vx = 0; p.vy = 0; }
+  }
+  W.dirty++;
+  log('tool', made ? `Filled: ${made.toLocaleString('en-US')} ${specLabel(sp)} atoms, ${a.toFixed(2)} Å apart${skipped ? `, ${skipped.toLocaleString('en-US')} places left empty (taken)` : ''}${full ? `; the particle limit (${MAX_PARTS.toLocaleString('en-US')}) is reached` : ''}` : full ? `Fill: the particle limit (${MAX_PARTS.toLocaleString('en-US')}) is reached` : 'Fill: no room there');
+  if (full && !made) toolNote(`The particle limit (${MAX_PARTS.toLocaleString('en-US')}) is reached: Settings → Particle limit.`);
+  return made;
+}
 function placeSpec(spec, x, y, count, z = 0) { // (z: 3-D)
   if (W.d3 && !spec3dOK(spec)) { log('tool', `${specLabel(spec)}: ${not3d()}`); return []; }
   if (FLY_KINDS.has(spec.kind)) return placeFly(spec, x, y, count, z);
@@ -44154,7 +44192,8 @@ function onDown(e) {
   switch (t) {
     case 'place': {
       const sp = UI.spec || SPEC_P;
-      placeSpec(sp, wx, wy, OPT.place.count, wz);
+      if (OPT.place.count === 'fill' && fillOK(sp)) { UI.drag = { kind: 'fillbox', x0: wx, y0: wy, x1: wx, y1: wy, px, py, px1: px, py1: py, sp }; break; } // (Fill: on release, the box or the rectangle drawn, item 128)
+      placeSpec(sp, wx, wy, OPT.place.count === 'fill' ? 1 : OPT.place.count, wz);
       UI.drag = isObject(sp) ? null : { kind: 'spray', lx: wx, ly: wy, lz: wz, plane }; // (objects: one per click)
       break;
     }
@@ -44527,7 +44566,7 @@ function onMove(e) {
       case 'objmove': { const dx = wx - d.lx, dy = wy - d.ly; d.ob.x0 += dx; d.ob.x1 += dx; d.ob.y0 += dy; d.ob.y1 += dy; d.lx = wx; d.ly = wy; W.dirty++; break; }
       case 'fire': case 'light': d.x1 = wx; d.y1 = wy; d.z1 = wz; d.px1 = px; d.py1 = py; break;
       case 'erase': if (W.d3) eraseHere3(px, py); else eraseHere(wx, wy); break;
-      case 'selbox': d.x1 = wx; d.y1 = wy; d.px1 = px; d.py1 = py; break;
+      case 'selbox': case 'fillbox': d.x1 = wx; d.y1 = wy; d.px1 = px; d.py1 = py; break;
       case 'selmove': moveSelection(wx - d.lx, wy - d.ly, wz - d.lz); d.lx = wx; d.ly = wy; d.lz = wz; d.moved = true; break;
     }
   } else if (!QM.open) { updateHover(px, py, wx, wy); R.objHover = W.objs.length && !R.hover ? objAtPx(px, py) : null; }
@@ -44537,7 +44576,7 @@ function onMove(e) {
   if (d && (d.kind === 'fire' || d.kind === 'light')) R.overlay = W.d3 && click3(d) ? over3(px, py, d.kind) : { aim: aimOverlay(d) };
   else if (W.d3 && !d && !QM.open) { const o3 = over3(px, py, UI.tool); if (o3) R.overlay = o3; }
   else if (W.d3 && d && d.kind === 'spray') R.overlay = { place3: { x: wx, y: wy, z: wz, at: null, spec: UI.spec || SPEC_P } };
-  if (d && d.kind === 'selbox') R.overlay = { box: [d.x0, d.y0, d.x1, d.y1], box3: [d.px, d.py, px, py] };
+  if (d && (d.kind === 'selbox' || (d.kind === 'fillbox' && Math.hypot(d.px1 - d.px, d.py1 - d.py) > 6))) R.overlay = { box: [d.x0, d.y0, d.x1, d.y1], box3: [d.px, d.py, px, py] };
 }
 /* (3-D, 1.24) What the pointer shows with no drag: Place, the placing plane and a ghost where the item would go (against
    the surface of the atom under the pointer, or on the plane); Fire, a crosshair from the camera (and a ring on the
@@ -44563,6 +44602,7 @@ function aimOverlay(d) {
 function endToolAction() {
   const d = UI.drag;
   if (d && d.kind === 'selbox') { finishSelBox(d); R.overlay = null; }
+  if (d && d.kind === 'fillbox') { R.overlay = null; const whole = Math.hypot(d.px1 - d.px, d.py1 - d.py) <= 6, hw = W.box.w / 2, hh = W.box.h / 2; fillLattice(d.sp, whole ? -hw : d.x0, whole ? -hh : d.y0, whole ? hw : d.x1, whole ? hh : d.y1); }
   if (d && d.kind === 'objnew') { // a click: one of a usual size, upright (a prism turned for light from the left); a drag: as drawn
     const ob = d.ob;
     if (objLen(ob) < 1.5) {

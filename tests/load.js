@@ -9,7 +9,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const ENGINE = ['molecules.gen.js', 'objects.gen.js', 'objects3.gen.js', 'data.js', 'info.js', 'atomic.js', 'solver.js', 'orbitals.js', 'wasm.js', 'engine.js', 'xtb.js', 'fci.js', 'gxtb.js', 'bo.js', 'bometal.js', 'sites.js', 'fwave.js', 'xforces.js', 'pold.js', 'bec.js', 'threads.js', 'hep.js', 'props.js', 'chips.js'];
-const ALL = ['molecules.gen.js', 'objects.gen.js', 'objects3.gen.js', 'setshots.gen.js', 'data.js', 'info.js', 'atomic.js', 'solver.js', 'orbitals.js', 'wasm.js', 'engine.js', 'xtb.js', 'fci.js', 'gxtb.js', 'bo.js', 'bometal.js', 'sites.js', 'fwave.js', 'xforces.js', 'pold.js', 'bec.js', 'threads.js', 'hep.js', 'props.js', 'chips.js', 'render.js', 'gl.js', 'view3d.js', 'builder.js', 'design.js', 'ui.js'];
+const ALL = ['molecules.gen.js', 'objects.gen.js', 'objects3.gen.js', 'lattice.gen.js', 'setshots.gen.js', 'data.js', 'info.js', 'atomic.js', 'solver.js', 'orbitals.js', 'wasm.js', 'engine.js', 'xtb.js', 'fci.js', 'gxtb.js', 'bo.js', 'bometal.js', 'sites.js', 'fwave.js', 'xforces.js', 'pold.js', 'bec.js', 'threads.js', 'hep.js', 'props.js', 'chips.js', 'render.js', 'gl.js', 'view3d.js', 'builder.js', 'design.js', 'ui.js'];
 const strip = (s) => s.replace(/^'use strict';\s*/m, '').replace(/if \(typeof module !== 'undefined'\) module\.exports = [\s\S]*?;\s*$/m, '');
 const STUB = `const document = { readyState: 'complete', getElementById: () => null, querySelector: () => null, querySelectorAll: () => [],
   createElement: () => ({ style: {}, getContext: () => null, classList: { add() {}, remove() {}, toggle() {} } }), addEventListener() {} };
@@ -47,7 +47,10 @@ function load(files, opts = {}) {
   const file = path.join(dir, `load_${process.pid}_${_n++}.js`);
   fs.writeFileSync(file, "'use strict';\n" + (ui ? STUB : '') + src + "\nmodule.exports = { get: (n) => eval(n), set: (n, v) => eval(n + ' = v') };\n");
   let mod;
-  try { mod = require(file); } finally { fs.unlinkSync(file); }
+  // (the loaded page is forgotten by require once it is handed over, so that a world a test has dropped can be freed:
+  //  each used to stay for the life of the process, and a file of many checks, some with worlds of 300,000 atoms, ran out
+  //  of memory at 6 GB; item 128)
+  try { mod = require(file); } finally { fs.unlinkSync(file); const m = require.cache[file]; delete require.cache[file]; if (m) { const i = module.children.indexOf(m); if (i >= 0) module.children.splice(i, 1); } }
   return new Proxy({}, {
     get: (_, k) => (typeof k === 'string' ? mod.get(k) : undefined),
     set: (_, k, v) => { mod.set(k, v); return true; },

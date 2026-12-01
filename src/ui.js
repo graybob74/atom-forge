@@ -136,7 +136,7 @@ const ICONS = {
   select: '<rect x="4" y="4" width="13" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="3 2.2"/><path d="m13.5 13.5 2.2 6.5 1.6-2.7 2.7-1.6z" fill="currentColor"/>',
 };
 const TOOLS = [
-  { id: 'place', name: 'Place', key: 'P', help: 'Click to place the selected particle, drag to spray.' },
+  { id: 'place', name: 'Place', key: 'P', help: 'Click to place the selected particle, drag to spray. Count \u2192 Fill: a sheet of the element over the box or a dragged rectangle.' },
   { id: 'grab', name: 'Grab', key: 'G', help: 'Drag a particle on a spring (directly while paused).' },
   { id: 'select', name: 'Select', key: 'T', help: 'Drag a box to select (Shift adds), drag the selection to move it. Ctrl+C / Ctrl+V copy and paste, Delete removes, Ctrl+A selects all.' },
   { id: 'pull', name: 'Push/Pull', key: 'U', help: 'Hold to pull in or push away everything nearby. Shift + wheel: its radius.' },
@@ -557,7 +557,7 @@ function buildToolOpts() {
       }
       h = `<span class="lbl">Placing</span><span><span class="swatch" style="background:${specColor(sp)}"></span> <b>${esc(specLabel(sp))}</b> <span class="help">${esc(specName(sp))}</span></span>
         ${savedIsoHTML()}${isoPickerHTML(sp)}${isObject(sp) ? `<span class="help">${MOLECULES[sp.mol].atoms.length} atoms, one per click. Keep the bath near room temperature or it falls apart.</span>`
-          : `<span data-g="count">${seg('Count', [[1, '1'], [5, '5'], [20, '20']].concat(MAX_PARTS >= 8000 ? [[100, '100']] : []), o.count)}</span><span data-g="rest">${seg('Moving', [['false', 'At the bath temperature'], ['true', 'At rest']], String(!!o.rest))}</span>`}`;
+          : `<span data-g="count">${seg('Count', [[1, '1'], [5, '5'], [20, '20']].concat(MAX_PARTS >= 8000 ? [[100, '100']] : [], fillOK(sp) ? [['fill', 'Fill']] : []), fillOK(sp) || o.count !== 'fill' ? o.count : 1)}</span>${o.count === 'fill' && fillOK(sp) ? `<span class="help">Click: a sheet of ${esc(specLabel(sp))} over the whole box, ${fillA(sp).toFixed(2)} Å apart, where nothing is yet. Drag: over the rectangle drawn. It stops at the particle limit.</span>` : ''}<span data-g="rest">${seg('Moving', [['false', 'At the bath temperature'], ['true', 'At rest']], String(!!o.rest))}</span>`}`;
       if (W.d3 && !isObject(sp)) h += `<span data-g="shape">${seg('Spread', [['plane', 'Plane'], ['sphere', 'Sphere']], o.shape || 'plane')}</span><span class="help">${(o.shape || 'plane') === 'sphere' ? 'Several at once go out through a ball round the point.' : 'Several at once spread across the plane.'}</span>`; // (1.33.1)
       if (W.d3) h += rangeCtl('oPD', 'Depth', -100, 100, Math.round(100 * P3.off / plane3Lim()), plane3Text()) + '<span class="help">The plane things go on (Shift + wheel); over an atom, they go against its near side.</span>'; // (3-D: the placing plane, 1.24)
       break;
@@ -996,6 +996,38 @@ function placeObject3(spec, x, y, z) {
   return ps;
 }
 const FLY_KINDS = new Set(['exo', 'nu', 'gamma']); // (unstable particles, neutrinos, light: not atoms; placed by placeFly)
+/* Place → Count → Fill (item 128): a sheet of one element's atoms on a triangular lattice over the box or a rectangle,
+   at the spacing where such a sheet has the least energy in the game's own force field (LAT_A, src/lattice.gen.js,
+   tools/latgen.js; an element without an entry: its contact distance), so that it starts at rest and does not ring.
+   Sites within 0.85 of a spacing of anything already there are left empty; it stops at the particle limit. The flat
+   game, whole atoms of an element (not ions, bare nuclei, molecules or objects): a crystal in 3-D is not built yet. */
+const fillOK = (sp) => !W.d3 && !!sp && sp.kind === 'atom' && !sp.bare && !sp.anti && !sp.charge && !!ELEMENTS[sp.Z];
+const fillA = (sp) => (typeof LAT_A !== 'undefined' && LAT_A[sp.Z]) || 2 * specSize(sp);
+function fillLattice(sp, xa, ya, xb, yb) {
+  if (!fillOK(sp)) return 0;
+  const a = fillA(sp), h = a * Math.sqrt(3) / 2, m = 0.6 * a, hw = W.box.w / 2 - m, hh = W.box.h / 2 - m;
+  const x0 = Math.max(Math.min(xa, xb), -hw), x1 = Math.min(Math.max(xa, xb), hw), y0 = Math.max(Math.min(ya, yb), -hh), y1 = Math.min(Math.max(ya, yb), hh);
+  const nx = Math.floor((x1 - x0 - a / 2) / a) + 1, ny = Math.floor((y1 - y0) / h) + 1;
+  if (!(nx > 0 && ny > 0)) { log('tool', 'Fill: the area is smaller than one atom\u2019s room'); return 0; }
+  // what is there already, by cells one spacing wide (looked at once, not once a site)
+  const near = 0.85 * a, key = (cx, cy) => (cx + 32768) * 65536 + (cy + 32768), cells = new Map(), put = (x, y) => { const k = key(Math.floor(x / a), Math.floor(y / a)); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(x, y); };
+  for (const p of W.parts) if (!p.dead && p.x > x0 - a && p.x < x1 + a && p.y > y0 - a && p.y < y1 + a) put(p.x, p.y);
+  for (const x of W.exo) if (!x.dead && x.x > x0 - a && x.x < x1 + a && x.y > y0 - a && x.y < y1 + a) put(x.x, x.y);
+  const taken = (x, y) => { const cx = Math.floor(x / a), cy = Math.floor(y / a); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = cells.get(key(cx + i, cy + j)); if (c) for (let k = 0; k < c.length; k += 2) { const dx = c[k] - x, dy = c[k + 1] - y; if (dx * dx + dy * dy < near * near) return true; } } return false; };
+  const T = OPT.place.rest ? 0 : W.T, sx = (x1 - x0 - (nx - 1) * a - a / 2) / 2, sy = (y1 - y0 - (ny - 1) * h) / 2; let made = 0, skipped = 0, full = false; const nob = W.objs ? W.objs.length : 0;
+  for (let j = 0; j < ny && !full; j++) for (let i = 0; i < nx; i++) {
+    const x = x0 + sx + (i + 0.5 * (j & 1)) * a, y = y0 + sy + j * h;
+    if (cells.size && taken(x, y)) { skipped++; continue; }
+    if (nob) { let hit = false; for (let k = 0; k < nob && !hit; k++) hit = objDist(W.objs[k], x, y) < near; if (hit) { skipped++; continue; } } // (not on a placed object's edges)
+    if (W.parts.length >= MAX_PARTS) { full = true; break; }
+    const ps = spawnSpec(sp, x, y, T); if (!ps.length) { full = true; break; } made++;
+    if (OPT.place.rest) for (const p of ps) { p.vx = 0; p.vy = 0; }
+  }
+  W.dirty++;
+  log('tool', made ? `Filled: ${made.toLocaleString('en-US')} ${specLabel(sp)} atoms, ${a.toFixed(2)} Å apart${skipped ? `, ${skipped.toLocaleString('en-US')} places left empty (taken)` : ''}${full ? `; the particle limit (${MAX_PARTS.toLocaleString('en-US')}) is reached` : ''}` : full ? `Fill: the particle limit (${MAX_PARTS.toLocaleString('en-US')}) is reached` : 'Fill: no room there');
+  if (full && !made) toolNote(`The particle limit (${MAX_PARTS.toLocaleString('en-US')}) is reached: Settings → Particle limit.`);
+  return made;
+}
 function placeSpec(spec, x, y, count, z = 0) { // (z: 3-D)
   if (W.d3 && !spec3dOK(spec)) { log('tool', `${specLabel(spec)}: ${not3d()}`); return []; }
   if (FLY_KINDS.has(spec.kind)) return placeFly(spec, x, y, count, z);
@@ -1100,7 +1132,8 @@ function onDown(e) {
   switch (t) {
     case 'place': {
       const sp = UI.spec || SPEC_P;
-      placeSpec(sp, wx, wy, OPT.place.count, wz);
+      if (OPT.place.count === 'fill' && fillOK(sp)) { UI.drag = { kind: 'fillbox', x0: wx, y0: wy, x1: wx, y1: wy, px, py, px1: px, py1: py, sp }; break; } // (Fill: on release, the box or the rectangle drawn, item 128)
+      placeSpec(sp, wx, wy, OPT.place.count === 'fill' ? 1 : OPT.place.count, wz);
       UI.drag = isObject(sp) ? null : { kind: 'spray', lx: wx, ly: wy, lz: wz, plane }; // (objects: one per click)
       break;
     }
@@ -1473,7 +1506,7 @@ function onMove(e) {
       case 'objmove': { const dx = wx - d.lx, dy = wy - d.ly; d.ob.x0 += dx; d.ob.x1 += dx; d.ob.y0 += dy; d.ob.y1 += dy; d.lx = wx; d.ly = wy; W.dirty++; break; }
       case 'fire': case 'light': d.x1 = wx; d.y1 = wy; d.z1 = wz; d.px1 = px; d.py1 = py; break;
       case 'erase': if (W.d3) eraseHere3(px, py); else eraseHere(wx, wy); break;
-      case 'selbox': d.x1 = wx; d.y1 = wy; d.px1 = px; d.py1 = py; break;
+      case 'selbox': case 'fillbox': d.x1 = wx; d.y1 = wy; d.px1 = px; d.py1 = py; break;
       case 'selmove': moveSelection(wx - d.lx, wy - d.ly, wz - d.lz); d.lx = wx; d.ly = wy; d.lz = wz; d.moved = true; break;
     }
   } else if (!QM.open) { updateHover(px, py, wx, wy); R.objHover = W.objs.length && !R.hover ? objAtPx(px, py) : null; }
@@ -1483,7 +1516,7 @@ function onMove(e) {
   if (d && (d.kind === 'fire' || d.kind === 'light')) R.overlay = W.d3 && click3(d) ? over3(px, py, d.kind) : { aim: aimOverlay(d) };
   else if (W.d3 && !d && !QM.open) { const o3 = over3(px, py, UI.tool); if (o3) R.overlay = o3; }
   else if (W.d3 && d && d.kind === 'spray') R.overlay = { place3: { x: wx, y: wy, z: wz, at: null, spec: UI.spec || SPEC_P } };
-  if (d && d.kind === 'selbox') R.overlay = { box: [d.x0, d.y0, d.x1, d.y1], box3: [d.px, d.py, px, py] };
+  if (d && (d.kind === 'selbox' || (d.kind === 'fillbox' && Math.hypot(d.px1 - d.px, d.py1 - d.py) > 6))) R.overlay = { box: [d.x0, d.y0, d.x1, d.y1], box3: [d.px, d.py, px, py] };
 }
 /* (3-D, 1.24) What the pointer shows with no drag: Place, the placing plane and a ghost where the item would go (against
    the surface of the atom under the pointer, or on the plane); Fire, a crosshair from the camera (and a ring on the
@@ -1509,6 +1542,7 @@ function aimOverlay(d) {
 function endToolAction() {
   const d = UI.drag;
   if (d && d.kind === 'selbox') { finishSelBox(d); R.overlay = null; }
+  if (d && d.kind === 'fillbox') { R.overlay = null; const whole = Math.hypot(d.px1 - d.px, d.py1 - d.py) <= 6, hw = W.box.w / 2, hh = W.box.h / 2; fillLattice(d.sp, whole ? -hw : d.x0, whole ? -hh : d.y0, whole ? hw : d.x1, whole ? hh : d.y1); }
   if (d && d.kind === 'objnew') { // a click: one of a usual size, upright (a prism turned for light from the left); a drag: as drawn
     const ob = d.ob;
     if (objLen(ob) < 1.5) {

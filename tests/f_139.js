@@ -1407,6 +1407,35 @@ PARTS.biglimit = async (page, check) => { // (item 127: particle limits to two m
     && a.takes && !b.big && b.n === 4 && b.shown === 0 && !b.note && !b.ok && !b.takes && b.max === 4000,
     `item 127 Settings: as the desktop app, Particle limit goes on to 250k, 500k, 1M and 2M with a note on what they take (1M: "${a.cost}"), and choosing 1M sets the limit to 1,000,000; in a browser the four are not shown, and a saved setting of one is not taken`, 'item 127 settings: ' + JSON.stringify({ a, b }));
 };
+PARTS.fill = async (page, check) => { // (item 128: Place → Count → Fill: a sheet of an element on a lattice at its least-energy spacing, over the box or a dragged rectangle)
+  { const X = load('all', { seed: 4 }), W = X.W; X.setMaxParts(100000); X.baseWorld(600, 400, 300, 0); X.addMolecule('H2O', 20, 30, 0, 300);
+    const sp = { kind: 'atom', Z: 29 }, a = X.fillA(sp), n = X.fillLattice(sp, -300, -200, 300, 200), cu = W.parts.filter(p => !p.dead && p.Z === 29), wat = W.parts.filter(p => !p.dead && p.Z !== 29 && p.k === X.NUC);
+    let nn = 0, c = 0, close = 9; for (const p of cu.slice(5000, 5120)) { let b = 9; for (const q of cu) if (q !== p) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < b) b = d; } nn += b; c++; }
+    for (const w of wat) for (const q of cu) close = Math.min(close, Math.hypot(w.x - q.x, w.y - q.y));
+    const T = (list) => { let ke = 0; for (const p of list) ke += 0.5 * p.m * (p.vx * p.vx + p.vy * p.vy); return ke / list.length / 8.617e-5; };
+    X.forcesNoEvents(); const T0 = T(cu); for (let i = 0; i < 300; i++) { W.dt = X.chooseDt(); X.step(W.dt); } const T1 = T(cu);
+    const o = { a, n, want: Math.round(588 * 388 / (0.866 * a * a)), nn: nn / c, close, T0, T1, again: X.fillLattice(sp, -300, -200, 300, 200), xmax: Math.max(...cu.map(p => Math.abs(p.x))), bonds: W.bonds.filter(b => b.a.Z === 29).length };
+    // the spacing is where a sheet's energy is least: a patch laid 0.1 Å closer or wider lies higher; and the limit stops a fill
+    const Y = load('all', { seed: 4 }); Y.setMaxParts(4000); const pe = (d) => { Y.baseWorld(200, 200, 0, 0); for (let j = 0; j < 14; j++) for (let i = 0; i < 14; i++) Y.addAtom('Cu', (i + 0.5 * (j & 1) - 7) * d, (j - 7) * d * 0.8660254, { T: 0 }); Y.forcesNoEvents(); return Y.totalEnergy().pe / 196; };
+    o.pe = [pe(a - 0.1), pe(a), pe(a + 0.1)];
+    const Z = load('all', { seed: 4 }); Z.setMaxParts(2000); Z.baseWorld(600, 400, 300, 0); o.lim = Z.fillLattice(sp, -300, -200, 300, 200); o.limN = Z.W.parts.length;
+    o.ok = [X.fillOK(sp), X.fillOK({ kind: 'mol', mol: 'H2O' }), X.fillOK({ kind: 'atom', Z: 29, bare: true }), X.fillOK({ kind: 'e' })]; o.table = Object.keys(X.LAT_A).length; o.ar = X.LAT_A[18]; o.fe = X.LAT_A[26];
+    check(Math.abs(o.a - 2.506) < 0.02 && Math.abs(o.n - o.want) < 0.06 * o.want && o.n > 40000 && Math.abs(o.nn - o.a) < 1e-6 && o.close >= 0.85 * o.a - 1e-9 && o.close < 2 * o.a && o.T0 > 285 && o.T1 > 0.38 * o.T0 && o.T1 < 0.56 * o.T0 && o.pe[1] < o.pe[0] - 0.003 && o.pe[1] < o.pe[2] - 0.003 && o.again === 0 && o.xmax < 300 - 1 && o.lim === 2000 && o.limN === 2000 && o.ok.join() === 'true,false,false,false' && o.table > 90 && o.ar > 3.5 && o.fe < 2.7,
+      `item 128 Fill: a 60 × 40 nm box takes ${o.n.toLocaleString('en-US')} copper atoms ${o.a.toFixed(2)} Å apart (where a flat copper sheet's energy is least: ${o.pe[1].toFixed(3)} eV an atom, ${o.pe[0].toFixed(3)} and ${o.pe[2].toFixed(3)} at 0.1 Å closer and wider), none within ${(0.85 * o.a).toFixed(1)} Å of the water already there, none over one already placed; left to itself with no bath the sheet shares its motion with its springs, as a crystal placed moving but undistorted does (${Math.round(o.T0)} K → ${Math.round(o.T1)} K); a limit of 2,000 stops it at 2,000`, 'item 128 fill: ' + JSON.stringify(o)); }
+  let own = null; if (!page) { const { openPage } = require('./browser'); own = await openPage({ viewport: { width: 1280, height: 860 }, settle: 800 }); page = own.page; }
+  await page.evaluate(() => { loadPreset('empty'); setRunning(false); setSetting('maxParts', 20000); setBox(240, 160); fitView(); setTool('place'); selectSpec({ kind: 'atom', Z: 29 }); OPT.place.count = 'fill'; buildToolOpts(); });
+  await page.waitForTimeout(150);
+  const pt = (x, y) => page.evaluate(([x, y]) => { const c = $('cv').getBoundingClientRect(); return [c.left + w2sx(x), c.top + w2sy(y)]; }, [x, y]);
+  const info = () => page.evaluate(() => { const cu = W.parts.filter(p => !p.dead && p.Z === 29); return { n: cu.length, x: [Math.min(...cu.map(p => p.x)), Math.max(...cu.map(p => p.x))], y: [Math.min(...cu.map(p => p.y)), Math.max(...cu.map(p => p.y))] }; });
+  const r = {}; r.opts = await page.evaluate(() => ({ fill: !!document.querySelector('#toolopts [data-g="count"] [data-v="fill"]'), help: /whole box/.test($('toolopts').textContent) }));
+  const a = await pt(-60, -30), b = await pt(30, 40); await page.mouse.move(...a); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(a[0] + (b[0] - a[0]) * i / 6, a[1] + (b[1] - a[1]) * i / 6); await page.mouse.up(); await page.waitForTimeout(100);
+  r.rect = await info(); const c = await pt(90, -60); await page.mouse.move(...c); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(150); r.whole = await info();
+  r.undo = await page.evaluate(() => { undoStep(-1); return W.parts.filter(p => !p.dead && p.Z === 29).length; });
+  r.other = await page.evaluate(() => { selectSpec({ kind: 'mol', mol: 'H2O' }); buildToolOpts(); const mol = !!document.querySelector('#toolopts [data-g="count"] [data-v="fill"]'); selectSpec({ kind: 'atom', Z: 29 }); OPT.place.count = 1; setTool('grab'); loadPreset('empty'); return { mol }; });
+  if (own) { if (own.errors.length) check(false, '', 'item 128 fill page errors: ' + own.errors.join(' | ')); await own.browser.close(); }
+  check(r.opts.fill && r.opts.help && r.rect.n > 800 && r.rect.n < 1200 && r.rect.x[0] > -61 && r.rect.x[1] < 31 && r.rect.y[0] > -31 && r.rect.y[1] < 41 && r.whole.n > 5500 && r.whole.x[0] < -115 && r.whole.x[1] > 115 && r.whole.y[1] > 75 && r.undo === r.rect.n && !r.other.mol,
+    `item 128 Fill in the page: with copper chosen, Place → Count offers Fill; a dragged rectangle takes ${r.rect.n.toLocaleString('en-US')} atoms inside it, a click then fills the rest of the 24 × 16 nm box (${r.whole.n.toLocaleString('en-US')}), one Undo takes that fill back; a molecule is not offered it`, 'item 128 fill page: ' + JSON.stringify(r));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

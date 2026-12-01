@@ -2035,6 +2035,31 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
 
 ## 1.42.1 (not yet released)
 
+- **Fill: a sheet of an element over the box or a dragged rectangle** (planned item 128; the owner, 2026-11-30:
+  "build it"). Place → Count has a fourth choice, Fill, when an element's whole atom is picked (the flat game): a
+  click lays its atoms on a triangular lattice over the whole box, a drag over the rectangle drawn; places within
+  0.85 of a spacing of anything already there, or on a placed object's edge, are left empty; it stops at the particle
+  limit and the Log says how many it placed, how far apart, and how many places it left. One Undo takes a fill back.
+  - *The spacing* is where a flat sheet of that element has the least energy in the game's own force field
+    (`LAT_A`, `src/lattice.gen.js`, made by `tools/latgen.js`: the energy of a 24 × 24 patch at rest against its
+    spacing, narrowed to 0.002 Å; 103 elements). Copper 2.506 Å (−0.780 eV an atom in a 14 × 14 patch; −0.760 and
+    −0.767 at 0.1 Å closer and wider), iron 2.505, gold 2.581, aluminium 2.572, sodium 3.528, argon 3.868. Letting a
+    patch settle, as the item first said, does not find it: over 300 to 1,500 steps a sheet keeps nearly the spacing
+    it was laid at (copper 2.35 Å from 2.40, 2.44 from 2.50, 2.62 from 2.70), its breathing being far slower than
+    that. (The 2.40 Å used for item 127's measurements was 4% tight, 22 meV an atom above the least: the speeds and
+    memory measured there stand, the sheet was not at rest.)
+  - *Measured*: a 60 × 40 nm box, 43,551 copper atoms in 0.17 s; a million (the desktop app's limit set so) in 1.6 s,
+    the first forces 1.2 s, then 1.1 to 1.8 s a step on one thread. With no bath a filled sheet at 297 K goes to
+    130 K in 300 steps: atoms placed moving on an undistorted lattice share their motion with its springs (a half,
+    less a little at the free edges); the bath, on in every ordinary world, brings it back.
+  - *Not done*: 3-D (Fill is not offered there: a crystal in depth is its own lattice to find), ions, bare nuclei,
+    molecules and salts. An element that does not hold a sheet (hydrogen, oxygen, the halogens) is laid at its
+    least-energy spacing all the same and then does what it does: a million hydrogen atoms will pair up, 4.5 eV each.
+  - Tests: `f_139` `fill` (the harness and the page). All of `f_139`, `t_regress` and `t_page` pass (`t_page` on its
+    second try, the first missing only its slow-motion-button check); the whole suite was not run. `tests/load.js` no
+    longer keeps every loaded world for the life of the process (require's cache held each one): all of `f_139` in
+    one process had grown to 6 GB and was killed there once the large-world checks joined it; now 4.1 GB at most.
+
 - **A particle limit of up to two million in the desktop app** (planned item 127; the owner, 2026-11-30: "can you build
   item 127"). Settings → Particle limit goes on from 100k to 250k, 500k, 1M and 2M in the desktop app; the page in a
   browser stops at 100,000 as before and does not take a saved larger value.
@@ -5733,7 +5758,8 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
      and the finding that the card's doubles are not the processor's to the bit). A repeating patch with wrap-around
      walls already stands in for the inside of an endless sheet.
 128. **A tool that fills the box, or a dragged area, with a lattice of the chosen element** (the owner, 2026-11-30,
-   asked after item 127 whether to list it: "sure"). Not built. Item 127 lets the desktop app hold two million
+   asked after item 127 whether to list it: "sure"). Built in 1.42.1 for the flat game (Place →
+   Count → Fill); left: 3-D, molecules and salts. As listed: Item 127 lets the desktop app hold two million
    particles, but nothing places that many: Place gives 100 a click, so a large sheet is made by copying a patch and
    pasting it several times.
    - *What it would do*: with an element chosen, lay its atoms on a lattice at the spacing they settle at (flat copper:
