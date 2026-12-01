@@ -5711,7 +5711,7 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
 127. **A higher particle limit in the desktop app: one to two million** (the owner, 2026-11-30, after asking what a
    metal filling the largest box, 2000 × 1400 nm, would take: "Add the higher limit to the list"). Built in 1.42.1 (the
    owner: "can you build item 127"): the limit choices, the kernel's memory to 4 GB; left: a tool that fills a box
-   with a lattice, the drawing and the speed measured on the owner's machine, the candidate list's memory. As listed: The
+   with a lattice (item 128), the drawing and the speed measured on the owner's machine, the candidate list's memory. As listed: The
    limit is 100,000 (Settings → Particle limit), which fills a 71 × 71 nm patch of flat copper, 0.18% of that box;
    the whole box is about 56 million atoms (copper settles 2.4 Å apart in the flat game, 5.0 Å² an atom).
    - *Measured* (2026-11-30, main at 1.42.0, the 2-core test machine, one thread, the WebAssembly kernel on, flat
@@ -5732,6 +5732,21 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
      needs a compact store past WebAssembly's 4 GB and the forces on the graphics card, against the no-WebGPU rule
      and the finding that the card's doubles are not the processor's to the bit). A repeating patch with wrap-around
      walls already stands in for the inside of an endless sheet.
+128. **A tool that fills the box, or a dragged area, with a lattice of the chosen element** (the owner, 2026-11-30,
+   asked after item 127 whether to list it: "sure"). Not built. Item 127 lets the desktop app hold two million
+   particles, but nothing places that many: Place gives 100 a click, so a large sheet is made by copying a patch and
+   pasting it several times.
+   - *What it would do*: with an element chosen, lay its atoms on a lattice at the spacing they settle at (flat copper:
+     2.4 Å, a triangular lattice; in 3-D the element's own crystal) over the whole box or a dragged rectangle, at the
+     world's temperature, stopping at the particle limit and saying how many it placed.
+   - *Measured, for the cost*: `addAtom` on a lattice takes 2 to 4 µs an atom in the Node harness (250,000 in 0.6 s,
+     a million in 1.9 s, two million in 3.7 s), so the filling itself is quick; the first forces after it take 0.3 s
+     at 250,000 and 4.4 s at two million on one thread.
+   - *To settle when building*: the spacing for each element (measured by letting a patch settle, not looked up, so
+     the sheet starts at rest and does not ring); what to do where atoms or objects already are (skip the overlap);
+     molecules and salts (a second step: an element first); one Undo mark for the whole fill (0.6 s at a million);
+     where the tool sits (a count choice "Fill" in Place, or its own tool); in the page the same tool, held by the
+     100,000 limit.
 
 **Bug test (2026-11-08, the owner: "You are now a bug tester").** Every setup run 90 frames in the headless page with a
 save/load round trip and the Inspect cards; 24 rounds of random placing (12 particles of any kind) and firing (4 shots,
