@@ -5740,8 +5740,8 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
      2.4 Å, a triangular lattice; in 3-D the element's own crystal) over the whole box or a dragged rectangle, at the
      world's temperature, stopping at the particle limit and saying how many it placed.
    - *Measured, for the cost*: `addAtom` on a lattice takes 2 to 4 µs an atom in the Node harness (250,000 in 0.6 s,
-     a million in 1.9 s, two million in 3.7 s), so the filling itself is quick; the first forces after it take 0.3 s
-     at 250,000 and 4.4 s at two million on one thread.
+     a million in 1.9 s, two million in 3.8 s), so the filling itself is quick; the first forces after it take 0.4 s
+     at 250,000, 1.5 s at a million and 3.1 s at two million on one thread.
    - *To settle when building*: the spacing for each element (measured by letting a patch settle, not looked up, so
      the sheet starts at rest and does not ring); what to do where atoms or objects already are (skip the overlap);
      molecules and salts (a second step: an element first); one Undo mark for the whole fill (0.6 s at a million);
