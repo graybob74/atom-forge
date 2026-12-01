@@ -320,6 +320,26 @@ const BUILD = `(() => { baseWorld(560, 360, 300, 0.05); const nx = 80, ny = 50, 
   say('plain page kernel:', JSON.stringify(fbw));
   if (fbw.hasPlain) check(fbw.on && fbw.ready && fbw.plain && fbw.calls > 0 && fbw.mb === 128, 'plain page (no shared memory) runs the kernels from the plain module', fbw);
   else check(!fbw.on && !fbw.ready, 'plain page (no shared memory, no plain module) keeps the JavaScript kernels', fbw);
+  // as the desktop app (item 127): the kernel's memory may grow to 4 GB; a copper sheet on two threads with every kernel
+  // array above 2 GB must run to the bit as one at the bottom of the memory
+  { const big = {};
+    for (const bump of [0, 2300]) { const c3 = await browser.newContext({ viewport: { width: 1360, height: 860 } });
+      await c3.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }));
+      await c3.addInitScript(() => { window.__AF_BIG = true; }); const p3 = await c3.newPage(), e3 = []; p3.on('pageerror', (e) => e3.push(e.message)); await p3.goto(url); await p3.waitForTimeout(600);
+      big[bump] = await p3.evaluate(async (bump) => { const w = (ms) => new Promise(res => setTimeout(res, ms)); setRunning(false); const o = { big: AF_BIG, max: WK.MAX_PAGES, plain: WK.plain };
+        let ok = true; for (let b = 0; b < bump && ok; b += 400) ok = wasmAlloc(400 * 1048576) >= 0; o.bumped = ok;
+        setSetting('maxParts', 250000); setSetting('effects', false); setSetting('threads', '2'); loadPreset('empty'); await w(100); setRunning(false); setBox(700, 500);
+        { let a = 5 >>> 0; _rndF = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+        for (let j = 0; j < 160; j++) for (let i = 0; i < 250; i++) addAtom('Cu', -300 + (i + 0.5 * (j & 1)) * 2.4, -166 + j * 2.078, { T: 300 });
+        for (let k = 0; k < 40; k++) { forcesNoEvents(); if (TH.state === 'on' && TH.used === 2) break; await w(250); }
+        for (let i = 0; i < 6; i++) { W.dt = chooseDt(); step(W.dt); }
+        let ke = 0, bad = 0, h = 0; for (const p of W.parts) { ke += 0.5 * p.m * (p.vx * p.vx + p.vy * p.vy); if (!Number.isFinite(p.x + p.vx)) bad++; h = (h * 31 + Math.round(p.x * 1e9) + Math.round(p.vy * 1e9)) % 2147483647; }
+        return Object.assign(o, { n: W.parts.length, used: TH.used, state: TH.state, kernel: WK.on, workers: TH.wasmOn.slice(0, TH.n), gb: +(WK.top / 2 ** 30).toFixed(2), T: Math.round(ke / W.parts.length / 8.617e-5), bad, hash: h }); }, bump);
+      big[bump].errors = e3.slice(0, 2); await c3.close(); }
+    say('as the desktop app:', JSON.stringify(big));
+    const lo = big[0], hi = big[2300];
+    check(lo.big && lo.max === 65536 && !lo.plain && hi.bumped && hi.gb > 2.3 && lo.n === 40000 && lo.used === 2 && hi.used === 2 && lo.kernel && hi.kernel && hi.workers.every(Boolean) && !lo.bad && !hi.bad && Math.abs(hi.T - 300) < 8 && lo.hash === hi.hash && !lo.errors.length && !hi.errors.length,
+      'as the desktop app: 4 GB ceiling; two threads with every kernel array above 2 GB run to the bit as at the bottom of the memory', big); }
   await browser.close(); server.close();
   say(fails ? `${fails} thread failure(s)` : 'thread checks passed');
   process.exitCode = fails ? 1 : 0;

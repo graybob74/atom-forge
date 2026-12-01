@@ -1370,6 +1370,43 @@ PARTS.exobath = async (page, check) => { // (1.41.1 item 126: exotic particles i
   const ok = hot.every(o => o.T > 200 && o.T < 420 && o.books < 1e-6) && cold.every(o => o.T > 7000);
   check(ok, `1.41.1 item 126: in a 300 K bath, muonic hydrogen, strangelets, monopoles and R-hadrons fired at 1 eV settle at ${hot.map(o => o.T).join(', ')} K (flat, 3-D; six of each, mean from 100 to 300 tu), the bath's exchanges booked (${Math.max(...hot.map(o => o.books))} eV); WIMPs and axions keep their 1 eV`, '1.41.1 exobath: ' + JSON.stringify(r));
 };
+PARTS.biglimit = async (page, check) => { // (item 127: particle limits to two million in the desktop app: the kernel's memory to 4 GB, the store's growth, a full memory, the Settings choices)
+  const cu = (X, nx, j0, j1, x0, y0) => { for (let j = j0; j < j1; j++) for (let i = 0; i < nx; i++) X.addAtom('Cu', x0 + (i + 0.5 * (j & 1)) * 2.4, y0 + j * 2.078, { T: 300 }); };
+  const temp = (X) => { let ke = 0, bad = 0; for (const p of X.W.parts) { ke += 0.5 * p.m * (p.vx * p.vx + p.vy * p.vy); if (!Number.isFinite(p.x + p.y + p.vx + p.vy)) bad++; } return [ke / X.W.parts.length / 8.617e-5, bad]; };
+  { // the ceiling: 1 GB in the page as before, 4 GB as the desktop app; a world with every kernel array above 2 GB runs to the bit as one at the bottom
+    const A = load('all', { seed: 5 }), o = { page: A.WK.MAX_PAGES, pageBig: A.AF_BIG, okPage: A.SET_OK.maxParts.includes(250000) };
+    const run = (bump) => { const X = load('all', { seed: 5, big: true }), W = X.W; for (let b = 0; b < bump; b += 400 * 1048576) X.wasmAlloc(400 * 1048576);
+      X.setMaxParts(30000); X.baseWorld(400, 300, 300, 0.05); for (let i = 0; i < 40; i++) for (let j = 0; j < 30; j++) X.addMolecule(['H2O', 'CH4', 'NH3', 'CO2'][(i + j) % 4], -190 + i * 9.4 + (X.rnd() - 0.5) * 0.4, -140 + j * 9.3 + (X.rnd() - 0.5) * 0.4, X.rnd() * 6, 300);
+      cu(X, 40, 0, 20, -48, 150 - 44); X.settleOverlaps(); for (let i = 0; i < 25; i++) { W.dt = X.chooseDt(); X.step(W.dt); }
+      return { X, top: X.WK.top, on: X.WK.on, max: X.WK.MAX_PAGES, big: X.AF_BIG, ok: X.SET_OK.maxParts.includes(2000000), bits: W.parts.map(p => [p.x, p.y, p.vx, p.vy]).flat() }; };
+    const lo = run(0), hi = run(2300 * 1048576); o.app = lo.max; o.appBig = lo.big; o.okApp = lo.ok; o.on = [lo.on, hi.on]; o.gb = hi.top / 2 ** 30; o.n = lo.bits.length / 4; o.same = lo.bits.length === hi.bits.length && lo.bits.every((v, i) => Object.is(v, hi.bits[i]));
+    check(o.page === 16384 && !o.pageBig && !o.okPage && o.app === 65536 && o.appBig && o.okApp && o.on[0] && o.on[1] && o.gb > 2.2 && o.n > 5000 && o.same,
+      `item 127: the fast kernel's memory may grow to 4 GB in the desktop app (1 GB in the page, as before); ${o.n} molecules' atoms and copper run 25 steps with every kernel array above 2 GB (at ${o.gb.toFixed(1)} GB) to the last bit as at the bottom of the memory`, 'item 127 ceiling: ' + JSON.stringify(o)); }
+  { // the store: doubling as ever under a limit of 100,000; with a limit of a million, straight to the limit's size past 262,144 slots; 300,000 atoms run
+    const A = load('all', { seed: 1 }); A.setMaxParts(100000); A.baseWorld(900, 500, 300, 0.05); cu(A, 350, 0, 200, -420, -208); const o = { small: A.S.size, nSmall: A.W.parts.length };
+    const X = load('all', { seed: 1, big: true }), W = X.W; X.setMaxParts(1000000); X.baseWorld(1500, 1200, 300, 0.05); cu(X, 600, 0, 500, -720, -520); o.n = W.parts.length; o.size = X.S.size;
+    X.forcesNoEvents(); const t = []; for (let i = 0; i < 3; i++) { const t0 = Date.now(); W.dt = X.chooseDt(); X.step(W.dt); t.push(Date.now() - t0); } const [T, bad] = temp(X);
+    Object.assign(o, { T, bad, on: X.WK.on, perAtom: X.WK.top / o.n, mb: X.WK.top / 1e6, ms: Math.min(...t), pairs: X.VL.np / o.n });
+    check(o.small === 131072 && o.nSmall === 70000 && o.n === 300000 && o.size === 1028096 && o.on && !o.bad && Math.abs(o.T - 300) < 6 && o.mb < 1000 && o.mb > 400 && o.pairs > 10,
+      `item 127: a store under a limit of 100,000 doubles as before (70,000 atoms: 131,072 slots); under a limit of a million it goes from 262,144 slots straight to the limit's 1,028,096; 300,000 copper atoms then run on the fast kernel (${Math.round(o.ms)} ms a step here, ${Math.round(o.T)} K, ${Math.round(o.mb)} MB of its memory)`, 'item 127 store: ' + JSON.stringify(o)); }
+  { // a full kernel memory: the JavaScript kernels take over, the world goes on
+    const X = load('all', { seed: 5, big: true }), W = X.W; X.setMaxParts(60000); X.baseWorld(700, 500, 300, 0.05); cu(X, 200, 0, 60, -240, -200); for (let i = 0; i < 4; i++) { W.dt = X.chooseDt(); X.step(W.dt); }
+    const o = { on0: X.WK.on, n0: W.parts.length }; X.WK.MAX_PAGES = Math.ceil(X.WK.mem.buffer.byteLength / 65536) + 40; let err = null;
+    try { cu(X, 200, 60, 180, -240, -200); for (let i = 0; i < 4; i++) { W.dt = X.chooseDt(); X.step(W.dt); } } catch (e) { err = e.message; } const [T, bad] = temp(X); Object.assign(o, { err, on: X.WK.on, note: X.WK.note, n: W.parts.length, T, bad });
+    check(o.on0 && !o.err && !o.on && /memory is full/.test(o.note) && o.n === 36000 && !o.bad && Math.abs(o.T - 300) < 8,
+      `item 127: when the kernel's memory is full (here made to be, at 12,000 atoms of 36,000) nothing stops: the JavaScript kernels take over and say so, and the world goes on (${Math.round(o.T)} K)`, 'item 127 full memory: ' + JSON.stringify(o)); }
+  // Settings: the four larger limits are the desktop app's
+  const { openPage } = require('./browser'), look = async (big) => { const own = await openPage({ viewport: { width: 1280, height: 860 }, settle: 800, big });
+    const r = await own.page.evaluate(async () => { const w = (ms) => new Promise(res => setTimeout(res, ms)), bs = [...document.querySelectorAll('#segMax [data-big]')], o = { big: AF_BIG, n: bs.length, shown: bs.filter(b => !b.hidden).length, note: !$('bigNote').hidden, ok: SET_OK.maxParts.includes(1000000), takes: setOk('maxParts', 1000000), max0: MAX_PARTS, def: SET_DEF.maxParts };
+      if (AF_BIG) setSetting('maxParts', 1000000); o.set = SET.maxParts; o.max = MAX_PARTS; openSettings('gen'); await w(50); syncCosts(); const b = document.querySelector('#segMax [data-v="1000000"]'); o.cost = b ? ((b.querySelector('.oc') || {}).textContent || '') : ''; o.label = b ? b.textContent.replace(/up to.*/, '').trim() : ''; hideModal('setModal');
+      loadPreset('empty'); await w(700); o.ro = typeof UI.roCost === 'number'; setSetting('maxParts', SET_DEF.maxParts); o.back = MAX_PARTS; return o; });
+    const errors = own.errors.slice(); await own.browser.close(); return { r, errors }; };
+  const app = await look(true), web = await look(false), a = app.r, b = web.r;
+  if (app.errors.length || web.errors.length) check(false, '', 'item 127 settings page errors: ' + app.errors.concat(web.errors).join(' | '));
+  check(a.big && a.n === 4 && a.shown === 4 && a.note && a.ok && a.set === 1000000 && a.max === 1000000 && /×250/.test(a.cost) && a.label === '1M' && a.ro && a.back === 4000 && a.def === 4000
+    && a.takes && !b.big && b.n === 4 && b.shown === 0 && !b.note && !b.ok && !b.takes && b.max === 4000,
+    `item 127 Settings: as the desktop app, Particle limit goes on to 250k, 500k, 1M and 2M with a note on what they take (1M: "${a.cost}"), and choosing 1M sets the limit to 1,000,000; in a browser the four are not shown, and a saved setting of one is not taken`, 'item 127 settings: ' + JSON.stringify({ a, b }));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

@@ -2033,6 +2033,52 @@ list). Each fails on cc8a0fd (no exports, no wasmIn; grow: 0 module passes, 0.38
 added), mbdump.js, qeqdump.js. Suites run alone here: t_lint, t_wasm, t_threads (the threaded 3-D list the same as one
 thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left to the main session.
 
+## 1.42.1 (not yet released)
+
+- **A particle limit of up to two million in the desktop app** (planned item 127; the owner, 2026-11-30: "can you build
+  item 127"). Settings → Particle limit goes on from 100k to 250k, 500k, 1M and 2M in the desktop app; the page in a
+  browser stops at 100,000 as before and does not take a saved larger value.
+  - *What stood in the way, measured first* (flat copper, 2.4 Å apart, 300 K, one thread of the 2-core test machine).
+    Stepping was never the problem: 20,000 to 250,000 atoms take 1.1 to 1.3 µs an atom a step, a straight line, and
+    placing 2 to 4 µs an atom. The fast kernel's memory was: 1.8 kB an atom (449 MB at 250,000: the store 576 bytes,
+    half of it the sizes it had doubled through, which are never handed back; the candidate list 537; the pair list
+    212; the exclusion lists 194; the angle centres 154; the grid 65) under a ceiling of 1 GB, written into the module
+    by its build, so a world was to stop with "the WebAssembly memory is full" near 560,000 atoms.
+  - *The ceiling.* The module may now be given 4 GB (`wasm.yml`, `--max-memory`; rebuilt by the workflow, 29f1151) and
+    the desktop app gives it a memory that may grow that far (`AF_BIG`, `WK.MAX_PAGES` 65,536; the page keeps 16,384;
+    should 4 GB of address space not be had, 1 GB as before). The allocator rounded sizes with 32-bit arithmetic
+    (`(bytes + 7) & ~7`), wrong past 2 GB: now `8 * Math.ceil(bytes / 8)`. Checked above 2 GB: a mixed world of 5,923
+    particles (water, methane, ammonia, CO₂ with their bonds, a copper patch) run 25 steps with every kernel array
+    above 2.3 GB is the same to the last bit as at the bottom of the memory; and in the isolated page, as the desktop
+    app, 40,000 copper atoms on two threads with the kernel in the worker, at 2.44 GB, the same.
+  - *Less memory.* Under a limit above 100,000 the store goes from 262,144 slots straight to the limit's size, not
+    through every doubling (`storeNext`; 160 MB less at a million); the exclusion lists take the store's size, not
+    twice the slots in use (97 bytes a slot). Limits up to 100,000 allocate exactly as before. Now 1.54 kB an atom
+    at a million, 1.46 at two.
+  - *A full memory no longer stops the game.* Past the ceiling the JavaScript kernels take over (as on a page without
+    shared memory), new arrays go outside the module's memory, and the log says so. Forced in a test at 12,000 of
+    36,000 atoms: no error, 300 K. This is what 3-D or a long reach will meet first: copper in 3-D takes 4.6 kB an
+    atom (65 pairs each; 6.2 µs an atom a step), so 4 GB hold about 880,000.
+  - *Measured now* (one thread, flat copper): a million atoms, 1.54 GB of kernel memory, 1.2 to 1.6 s a step, 1.7 GB
+    of the computer's memory in all; two million, 2.93 GB, 2.7 to 3.2 s a step, 3.4 GB in all; 300 K held, no value
+    off. On the owner's 16 threads a tenth of those times if it scales as his 20,000-atom benchmark: not measured.
+  - *The page at that size* (250,000 atoms in the headless page): the readouts take 55 ms, a Rewind keeping 213 ms, an
+    Undo mark 156 ms, a save's JSON 157 ms, a drawing 32 to 66 ms (software WebGL). The readouts (four times a
+    second) and Rewind's keeping come less often past 100,000 particles where they are slow, a twentieth of the
+    time at most (`UI.roCost`, `REW.cost`); up to 100,000 nothing changes (250 ms, the Rewind setting).
+  - *Not done, known.* There is no tool that places a million atoms: Place gives 100 a click, so such a world is made
+    by copying and pasting a patch several times, or by a setup. Drawing a million discs was not tried on a real
+    graphics card (at two million in a 1,400-pixel view an atom is still about a pixel across, so no density drawing
+    yet). An Undo mark at a million is about 0.6 s a tool action. The candidate list (537 bytes an atom, sized for the
+    worst case the kernel may write) is the next memory to win. `totalEnergy()` (tests only, the page never calls
+    it) compares every pair: 8.5 s at 20,000 atoms, 140 s at 80,000; a test of a large world must not call it.
+  - Tests: `f_139` `biglimit` (four checks), `t_threads` (as the desktop app, above 2 GB). Run besides: all of
+    `f_139`, `t_wasm`, `f_126w`, `t_regress`, `t_energy` pass; `t_settings` (3), `t_3d` (1) and `t_threads` (4, the
+    in-app benchmark's) fail the checks they fail on main on the same machine; `t_page`, three tries alone, each
+    stopped at its collider-beam timeout as before (t_page.js:105), everything up to there passing. The whole suite
+    was not run. `tests/load.js` `opts.big`
+    and `openPage({ big })` stand in for the desktop app.
+
 ## 1.42.0 (released 2026-11-29; built as 1.41.1)
 
 - **Exotic particles in flight feel the heat bath** (item 126, the owner: "build it", 2026-11-29; a physics-model
@@ -5663,7 +5709,9 @@ port's standard). All of 18–32 are built (the owner, 2026-11-06: "just finish 
    threshold (a few eV, the thermal range), the same Langevin friction and kicks on their momentum, each kick's energy
    booked to the bath exactly as the atoms' are; above it as now. Built in 1.41.1 (the owner: "build it", 2026-11-29): see that section.
 127. **A higher particle limit in the desktop app: one to two million** (the owner, 2026-11-30, after asking what a
-   metal filling the largest box, 2000 × 1400 nm, would take: "Add the higher limit to the list"). Not built. The
+   metal filling the largest box, 2000 × 1400 nm, would take: "Add the higher limit to the list"). Built in 1.42.1 (the
+   owner: "can you build item 127"): the limit choices, the kernel's memory to 4 GB; left: a tool that fills a box
+   with a lattice, the drawing and the speed measured on the owner's machine, the candidate list's memory. As listed: The
    limit is 100,000 (Settings → Particle limit), which fills a 71 × 71 nm patch of flat copper, 0.18% of that box;
    the whole box is about 56 million atoms (copper settles 2.4 Å apart in the flat game, 5.0 Å² an atom).
    - *Measured* (2026-11-30, main at 1.42.0, the 2-core test machine, one thread, the WebAssembly kernel on, flat

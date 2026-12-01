@@ -20,8 +20,11 @@
 /* Typed arrays the worker threads must see (the store, the neighbour list) are made on SharedArrayBuffers where the page
    can have workers at all; elsewhere (a page that is not cross-origin isolated) they are ordinary arrays. */
 const SHARED_OK = typeof SharedArrayBuffer !== 'undefined' && typeof Worker !== 'undefined' && (typeof crossOriginIsolated === 'undefined' || crossOriginIsolated);
+/* The desktop app (and a test that asks for it) may hold one to two million particles (item 127): there the kernel's
+   memory may grow to 4 GB (65,536 pages; the module has allowed it since); the page's stays at 1 GB, as it was. */
+const AF_BIG = (typeof window !== 'undefined' && !!window.__TAURI__) || !!globalThis.__AF_BIG;
 const WK = { on: false, use: true, ready: false, mem: null, module: null, inst: null, ex: null, top: 0, desc: null, ks: null, sumTab: null,
-  note: '', bytes: null, grows: 0, allocs: 0, has3: false, note3: '', calls3: 0, ARENA0: 4 << 20, STACK: 1 << 20, MAX_PAGES: 16384, calls: 0, plain: false, PLAIN_PAGES: 2048, useFast: true, ft: null, fks: null, fc: null, fcr: null, fastCalls: 0, bufs: new Set(), vlCalls: 0, t1Calls: 0 }; // (bufs: every buffer object the memory has had, wasmIn, 1.26) // (plain: an ordinary memory of PLAIN_PAGES × 64 KB = 128 MB, never grown)
+  note: '', bytes: null, grows: 0, allocs: 0, has3: false, note3: '', calls3: 0, ARENA0: 4 << 20, STACK: 1 << 20, MAX_PAGES: AF_BIG ? 65536 : 16384, calls: 0, plain: false, PLAIN_PAGES: 2048, useFast: true, ft: null, fks: null, fc: null, fcr: null, fastCalls: 0, bufs: new Set(), vlCalls: 0, t1Calls: 0 }; // (bufs: every buffer object the memory has had, wasmIn, 1.26) // (plain: an ordinary memory of PLAIN_PAGES × 64 KB = 128 MB, never grown)
 const WK_PAGE = 65536;
 /* Base64 to bytes (no atob in every worker-less environment; this is small and runs once). */
 function wasmBytes(b64) {
@@ -41,7 +44,8 @@ function wasmMemoryInit() {
     if (sharedMem && !forcePlain) {
       if (typeof KERNEL_WASM_B64 !== 'string' || !KERNEL_WASM_B64) { WK.note = 'no module'; return; }
       WK.bytes = wasmBytes(KERNEL_WASM_B64);
-      WK.mem = new WebAssembly.Memory({ initial: 256, maximum: WK.MAX_PAGES, shared: true }); // 16 MB to start, grown as needed
+      try { WK.mem = new WebAssembly.Memory({ initial: 256, maximum: WK.MAX_PAGES, shared: true }); } // 16 MB to start, grown as needed
+      catch (e) { if (WK.MAX_PAGES <= 16384) throw e; WK.MAX_PAGES = 16384; WK.mem = new WebAssembly.Memory({ initial: 256, maximum: 16384, shared: true }); } // (4 GB of address space not to be had: 1 GB, as the page)
     } else {
       if (!plainB64) { WK.note = sharedMem ? 'no plain module' : 'no shared memory, and no plain module'; return; }
       WK.bytes = wasmBytes(plainB64);
@@ -54,11 +58,15 @@ function wasmMemoryInit() {
 }
 /* Room in the memory for n bytes, 8-aligned, growing it when needed (a quarter more than asked, so growth is rare). */
 function wasmAlloc(bytes) {
-  const off = WK.top, end = off + ((bytes + 7) & ~7);
+  const off = WK.top, end = off + 8 * Math.ceil(bytes / 8); // (not (bytes + 7) & ~7: that is 32-bit arithmetic, and the memory may pass 2 GB, item 127)
   if (end > WK.mem.buffer.byteLength) {
     if (WK.plain) return -1; // (an ordinary memory cannot grow without detaching every view: the caller falls back)
     const need = Math.ceil((end - WK.mem.buffer.byteLength) * 1.25 / WK_PAGE) + 1;
-    if (WK.mem.buffer.byteLength / WK_PAGE + need > WK.MAX_PAGES) throw new Error('Atom Forge: the WebAssembly memory is full');
+    if (WK.mem.buffer.byteLength / WK_PAGE + need > WK.MAX_PAGES) { // (the ceiling: not a crash since item 127, the caller falls back as on a plain memory)
+      const exact = Math.ceil((end - WK.mem.buffer.byteLength) / WK_PAGE);
+      if (WK.mem.buffer.byteLength / WK_PAGE + exact > WK.MAX_PAGES) return -1;
+      WK.mem.grow(exact); WK.grows++; WK.bufs.add(WK.mem.buffer); WK.top = end; WK.allocs++; return off;
+    }
     WK.mem.grow(need); WK.grows++; WK.bufs.add(WK.mem.buffer); // (a shared memory hands out a new buffer object after it grows; the views made before stay on the old one, wasmIn)
   }
   WK.top = end; WK.allocs++;
@@ -77,7 +85,12 @@ function wasmArray(T, n, at) { // (allocate first: a shared memory may grow, and
   if (at >= 0 && WK.on) pad = (at - (WK.top & 4095) + 4096) & 4095;
   let off = wasmAlloc(n * T.BYTES_PER_ELEMENT + pad);
   if (off >= 0) off += pad;
-  if (off < 0) { WK.on = false; WK.ready = false; WK.use = false; WK.note = 'the plain memory filled up: JavaScript kernels from here on'; return new T(n); } // (the views already made stay valid; the kernels are given up)
+  if (off < 0) { // (full: the arrays made so far stay where they are and valid; new ones are ordinary arrays, shared ones where the threads need them)
+    const full = !WK.plain; WK.on = false; WK.ready = false; WK.use = false;
+    WK.note = full ? `the kernel's memory is full (${Math.round(WK.MAX_PAGES / 16)} MB): JavaScript kernels from here on, which are slower; fewer particles or a shorter reach fit` : 'the plain memory filled up: JavaScript kernels from here on';
+    if (full && typeof log === 'function') { try { log('tool', 'The fast kernel\u2019s memory is full: the slower JavaScript kernels take over. Fewer particles, or a shorter reach, fit in it.'); } catch (e) { /* (no log yet) */ } }
+    return full ? shArray(T, n) : new T(n);
+  } // (the views already made stay valid; the kernels are given up)
   return new T(WK.mem.buffer, off, n);
 }
 /* The compiled module: synchronously where that is allowed (Node, a worker), otherwise compiled in the background;

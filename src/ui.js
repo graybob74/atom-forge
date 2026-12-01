@@ -5452,7 +5452,7 @@ function frame(now) {
       tf2 = performance.now();
     } catch (err) { console.error(err); crashError(err, 'frame'); }
     if (UI.started) crashTick(now, performance.now() - tf0);
-    if (now - UI.lastUI > 250) { UI.lastUI = now; updateReadouts(); ddSync(); if (!$('setModal').hidden) settingsStats(); }
+    if (now - UI.lastUI > (W.parts.length > 100000 ? Math.max(250, 20 * (UI.roCost || 0)) : 250)) { UI.lastUI = now; const t0 = performance.now(); updateReadouts(); ddSync(); if (!$('setModal').hidden) settingsStats(); UI.roCost = performance.now() - t0; } // (four times a second; past 100,000 particles less often where they take long, a twentieth of the time at most: 55 ms at 250,000 atoms, item 127)
     if (now - UI.lastPanel > 450) { UI.lastPanel = now; updatePanel(); }
     else if (UI.tab === 'inspect' && UI.running) drawInspectBohr();
     if (UI.tab === 'inspect') qDraw(realDt);
@@ -5670,10 +5670,10 @@ function rewTrim() {
   while (REW.snaps.length > keep || (REW.bytes > cap && REW.snaps.length > 1)) REW.bytes -= REW.snaps.shift().bytes;
 }
 function rewTick(now) {
-  if (!SET.rewOn || UI.menu || REW.open || !UI.running || now - REW.last < SET.rewEvery * 1000) return;
+  if (!SET.rewOn || UI.menu || REW.open || !UI.running || now - REW.last < (W.parts.length > 100000 ? Math.max(SET.rewEvery * 1000, 20 * (REW.cost || 0)) : SET.rewEvery * 1000)) return; // (past 100,000 particles a world is kept less often: a twentieth of the time at most; 0.2 s a keeping at 250,000 atoms, item 127)
   REW.last = now;
   if (!undoOK()) { if (REW.snaps.length) rewClear(); return; }
-  const sn = rewPack(); REW.snaps.push(sn); REW.bytes += sn.bytes; rewTrim();
+  const t0 = performance.now(), sn = rewPack(); REW.cost = performance.now() - t0; REW.snaps.push(sn); REW.bytes += sn.bytes; rewTrim();
 }
 function rewNote() {
   const n = REW.snaps.length, span = n > 1 ? (REW.snaps[n - 1].rt - REW.snaps[0].rt) / 1000 : 0;
@@ -6817,7 +6817,8 @@ function toolKey(t) { return W.d3 && t.key3 ? t.key3 : t.key; }
 const SET_DEF = { wave: 0, bo: 0, pi: 0, piRpc: 1, qeq: 0, rc: 6, motion: true, inc: false, dtMax: 0.04, resBig: false, ultra: false, maxParts: 4000, res: 'sharp', budget: 10, effects: true, theme: 'system', tunit: 'K', munit: 'auto', tips: true, fps: true, threads: 'auto', gl: 'gl', apiKey: '', apiModel: '', prio: 0, prioAuto: false, startPaused: true, trail: 0.5, trailClock: 'real', narr: false, win: 'windowed', cursor: 'chamber',
   fpsCap: 0, atomScale: 1, labels: 'always', badges: 'always', caps: 'on', lightSlow: false, flashLow: false, cvd: false, ui: 1, side: 'right', pw: 356, wheel: 1, zoomTo: 'cursor', keepOpt: true, pauseBlur: false, wake: true, start: 'menu', autosave: true, eunit: 'eV', lunit: 'A', rewOn: true, rewSpan: 60, rewEvery: 0.5, rewMem: 250,
   fov3: 40, proj3: 'persp', fog3: 'normal', box3: 'grid', axes3: true, dist3: true, lbl3: 'front', orbit3: 1, orbitInv: false, spin3: 0 }; // (the last row: Settings → 3-D, display and camera only)
-const SET_OK = { bo: [0, 1, 2], pi: [0, 8, 16, 32], piRpc: [0, 1], qeq: [0, 10, 1], rc: [6, 9, 12], dtMax: [0.04, 0.02, 0.01], maxParts: [2000, 4000, 8000, 12000, 20000, 35000, 50000, 75000, 100000], res: ['sharp', 'standard', 'fast'], budget: [6, 10, 16, 24], theme: ['system', 'light', 'dark'], munit: ['auto', 'u', 'MeV'], tunit: ['K', 'C', 'F'], threads: ['auto', '1', '2', '4', '8', '16', '32'], gl: ['gl', '2d'], prio: [0, 1, 2, 3, 4], trail: [0.5, 1.5, 4], trailClock: ['real', 'sim'] , win: ['windowed', 'borderless'], cursor: ['never', 'chamber', 'always'] , fpsCap: [0, 30, 60, 120, 144], atomScale: [1, 0.7, 0.45], labels: ['always', 'hover', 'never'], badges: ['always', 'hover', 'never'], ui: [0.9, 1, 1.1, 1.25, 1.5], side: ['right', 'left'], wheel: [0.5, 1, 2], zoomTo: ['cursor', 'centre'], start: ['menu', 'last', 'setup'], eunit: ['eV', 'kJ', 'kcal'], lunit: ['A', 'nm', 'pm'] , rewSpan: [30, 60, 120, 300], rewEvery: [0.25, 0.5, 1, 2], rewMem: [100, 250, 500, 1000],
+const SET_OK = { bo: [0, 1, 2], pi: [0, 8, 16, 32], piRpc: [0, 1], qeq: [0, 10, 1], rc: [6, 9, 12], dtMax: [0.04, 0.02, 0.01], maxParts: [2000, 4000, 8000, 12000, 20000, 35000, 50000, 75000, 100000].concat(AF_BIG ? [250000, 500000, 1000000, 2000000] : []), // (the desktop app: to two million, item 127)
+  res: ['sharp', 'standard', 'fast'], budget: [6, 10, 16, 24], theme: ['system', 'light', 'dark'], munit: ['auto', 'u', 'MeV'], tunit: ['K', 'C', 'F'], threads: ['auto', '1', '2', '4', '8', '16', '32'], gl: ['gl', '2d'], prio: [0, 1, 2, 3, 4], trail: [0.5, 1.5, 4], trailClock: ['real', 'sim'] , win: ['windowed', 'borderless'], cursor: ['never', 'chamber', 'always'] , fpsCap: [0, 30, 60, 120, 144], atomScale: [1, 0.7, 0.45], labels: ['always', 'hover', 'never'], badges: ['always', 'hover', 'never'], ui: [0.9, 1, 1.1, 1.25, 1.5], side: ['right', 'left'], wheel: [0.5, 1, 2], zoomTo: ['cursor', 'centre'], start: ['menu', 'last', 'setup'], eunit: ['eV', 'kJ', 'kcal'], lunit: ['A', 'nm', 'pm'] , rewSpan: [30, 60, 120, 300], rewEvery: [0.25, 0.5, 1, 2], rewMem: [100, 250, 500, 1000],
   fov3: [30, 40, 55, 70], proj3: ['persp', 'ortho'], fog3: ['off', 'low', 'normal', 'high'], box3: ['grid', 'edges', 'off'], lbl3: ['front', 'all'], orbit3: [0.5, 1, 2], spin3: [0, 6, 18] };
 const FOG3 = { off: 0, low: 0.3, normal: 0.55, high: 0.8 }; // (how far the farthest atoms fade toward the background)
 Object.assign(SET_DEF, { metal: 0 }); SET_OK.metal = [0, 1]; // (Experimental: bond orders for metals, 1.25)
@@ -7376,7 +7377,7 @@ const COSTS = {
   setXlrq: () => ({ k: 'physics', on: ['×1.4–3.5', 'Every pair of charged atoms, in the WebAssembly module and split over the worker threads (1.34.3): measured on one thread, flat liquid water (240 atoms) ×1.4, 3-D liquid water (1,029 atoms) ×3.4 (in JavaScript, 1.34.0: ×4 and ×9); it grows as the square of the number of atoms, and shrinks with more threads'] }),
   setXdisp: () => ({ k: 'physics', on: ['×3–14', 'Every three atoms within 5 Å, in the WebAssembly module and split over the worker threads (1.34.3): measured on one thread, flat liquid water ×3, 3-D liquid water (1,029 atoms) ×13 (in JavaScript, 1.34.0: ×10 and ×30); less with more threads'] }),
   setXnucl: () => ({ k: 'physics', on: ['×1 + pauses', 'Nothing a step; when two light nuclei collide above their barrier, a pause of about 20 ms for that collision (its nucleons\u2019 steps in the WebAssembly module, 1.34.3: 25–30 ms before), the first time a kind of nucleus is met about 10 ms more (its lowest arrangement, then kept)'] }),
-  segMax: () => ({ k: 'physics', o: { 2000: ['up to ×0.5', ''], 4000: ['×1', ''], 8000: ['up to ×2', ''], 12000: ['up to ×3', ''], 20000: ['up to ×5', ''], 35000: ['up to ×9', ''], 50000: ['up to ×13', ''], 75000: ['up to ×19', ''], 100000: ['up to ×25', ''] }, t: 'The limit itself costs nothing; a box filled to it takes this much longer than one filled to 4,000' }), // (35k to 100k: 1.39.2)
+  segMax: () => ({ k: 'physics', o: { 2000: ['up to ×0.5', ''], 4000: ['×1', ''], 8000: ['up to ×2', ''], 12000: ['up to ×3', ''], 20000: ['up to ×5', ''], 35000: ['up to ×9', ''], 50000: ['up to ×13', ''], 75000: ['up to ×19', ''], 100000: ['up to ×25', ''], 250000: ['up to ×63', ''], 500000: ['up to ×125', ''], 1000000: ['up to ×250', 'Measured with flat copper on one thread (item 127): 1.2 to 1.6 s a step, 1.5 GB in the kernel\u2019s memory'], 2000000: ['up to ×500', 'Measured with flat copper on one thread (item 127): 2.7 to 3.2 s a step, 2.9 GB in the kernel\u2019s memory'] }, t: 'The limit itself costs nothing; a box filled to it takes this much longer than one filled to 4,000' }), // (35k to 100k: 1.39.2)
   segRes: () => { // (pixels drawn against Sharp, the usual: on this screen)
     const d = Math.max(1, Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1)), px = (m) => Math.min(d, m) ** 2 / (d * d);
     return { k: 'drawing', o: { sharp: ['×1', 'Full screen resolution'], standard: [costX(px(1)), d > 1 ? 'One drawn pixel per screen point: ' + Math.round(100 * px(1)) + '% of the pixels on this screen' : 'The same pixels as Sharp on this screen'], fast: [costX(px(0.75)), 'Three quarters resolution: ' + Math.round(100 * px(0.75)) + '% of the pixels'] } };
@@ -7619,7 +7620,7 @@ const STAB_DESC = {
 const SDESC = {
   setReal: ['Maximum realism', 'Every Experimental setting at its most realistic at once, the electrons of up to 10 electrons\u2019 worth of light atoms solved exactly. Very slow: for a few atoms. Turned off, each setting goes back to what it was; off again each time the game starts.'],
   // Performance
-  segMax: ['Particle limit', 'The most particles the chamber holds, 2,000 to 100,000. The limit itself costs nothing; a box filled to it takes longer to work out each step (100,000 atoms: about 40 ms a step on one core). The Place tool offers 100 at a click once the limit is 8,000 or more.'],
+  segMax: ['Particle limit', 'The most particles the chamber holds, 2,000 to 100,000. The limit itself costs nothing; a box filled to it takes longer to work out each step (100,000 atoms: about 40 ms a step on one core). The Place tool offers 100 at a click once the limit is 8,000 or more. The desktop app goes on to 2,000,000 (the note under the row says what that takes).'],
   segRes: ['Drawing resolution', 'How many pixels the chamber is drawn with. Sharp uses the screen’s full resolution; Standard and Fast draw fewer pixels, quicker on big or high-density screens.'],
   setPrio: ['Priority', 'Smooth keeps the frame rate up; Fast lets the physics take more of each frame, so the simulation runs faster but the picture may stutter. Auto picks the position from how this setup runs.'],
   segBudget: ['Physics per frame', 'The time each frame may spend on physics. More runs the simulation faster when the box is busy, at the cost of fewer frames a second.'],
@@ -8025,6 +8026,7 @@ function settingsInit() {
   $('setClose').onclick = () => hideModal('setModal');
   shotInit(); // (the preview picture enlarged on a click, 1.23.2)
   bindSeg('segMax', (v) => setSetting('maxParts', +v));
+  if (AF_BIG) { for (const b of document.querySelectorAll('#segMax [data-big]')) b.hidden = false; $('bigNote').hidden = false; } // (item 127: the desktop app's larger limits)
   bindSeg('segRes', (v) => setSetting('res', v));
   bindSeg('segBudget', (v) => setSetting('budget', +v));
   $('setPrio').addEventListener('input', (e) => { $('setPrioV').textContent = PRIO_NAME[+e.target.value]; });

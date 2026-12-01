@@ -138,9 +138,18 @@ function storeGrow(cap) {
   _sharedGen++;
 }
 storeGrow(4096);
+/* The store's next size. Doubling, as always, up to 262,144 slots; past that (only a particle limit above 100,000 gets
+   there, item 127) straight to the limit's own size where that is larger, not through every doubling on the way: the
+   arrays an older size leaves behind stay in the kernel's memory (it is never handed back), 277 bytes a slot, so at a
+   limit of a million the doublings cost 160 MB more than the jump. */
+function storeNext() {
+  if (S.size < 262144) return S.size * 2;
+  const lim = 4096 * Math.ceil((MAX_PARTS * 1.02 + 4096) / 4096);
+  return lim > S.size ? lim : S.size * 2;
+}
 function allocSlot() {
   if (S.nfree > 0) return S.free[--S.nfree];
-  if (S.hi >= S.size) storeGrow(S.size * 2);
+  if (S.hi >= S.size) storeGrow(storeNext());
   return S.hi++;
 }
 /* Drop a particle's slot (it must already be out of W.parts, or about to be): the handle keeps its last values. */
@@ -1707,7 +1716,8 @@ const EXW = 24;
 let _exl = shArray(Int32Array, 16 * EXW), _exlN = shArray(Uint8Array, 16), _exlTopo = -1, _exlDirty = -1, _exlOk = true;
 function exclLists() {
   const hi = S.hi;
-  if (_exlN.length < hi) { const cap = hi * 2 + 64; _exlN = shArray(Uint8Array, cap); _exl = shArray(Int32Array, cap * EXW); _sharedGen++; }
+  if (_exlN.length < hi) { const cap = S.size >= 262144 ? S.size : hi * 2 + 64; // (a big store: its own size, which a slot never passes, not twice the slots in use: 97 bytes a slot, item 127)
+    _exlN = shArray(Uint8Array, cap); _exl = shArray(Int32Array, cap * EXW); _sharedGen++; }
   const OBJ = S.obj, K = S.k, MOL = S.mol, DEAD = S.dead, exl = _exl, exn = _exlN;
   let ok = true;
   for (let i = 0; i < hi; i++) {

@@ -37,6 +37,7 @@ function load(files, opts = {}) {
   const gxFile = path.join(ROOT, 'src', 'wasm', 'gxtb.wasm');
   if (_gxB64 === undefined) _gxB64 = fs.existsSync(gxFile) ? fs.readFileSync(gxFile).toString('base64') : null;
   globalThis.__AF_GXTB_B64 = opts.gxtb === false ? null : _gxB64;
+  globalThis.__AF_BIG = !!opts.big; // (opts.big: as the desktop app, the kernel's memory may grow to 4 GB, item 127)
   const gxConst = 'const GXTB_WASM_B64 = globalThis.__AF_GXTB_B64;\n';
   let src = wasmConst + gxConst + files.map(f => strip(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'))).join('\n');
   if (files.includes('ui.js')) src = src.replace(/^if \(document\.readyState === 'loading'\).*$/m, '');

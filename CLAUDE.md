@@ -57,6 +57,9 @@ The owner tests it on Windows (Ryzen 7950X3D, 16 threads, RTX 3090) and reports 
     the original generator is not in the repo; after a force-field change re-settle with `node tools/molrelax.js [key …]`.
   - `objects3.gen.js` — the 3-D lab's tiny objects (1.23.2, built in space with z), made by `node tools/objgen3.js [key …]`.
   - `wasm/` — the Rust kernel (`kernel/`) built by GitHub Actions (`wasm.yml`) and committed; never edit the .wasm.
+    Its memory may grow to 1 GB in the page and 4 GB in the desktop app (`AF_BIG`, item 127: particle limits to two
+    million there); tests stand in for the app with `load('all', { big: true })` and `openPage({ big: true })`. Do not
+    call `totalEnergy()` on a large world: it compares every pair (140 s at 80,000 atoms).
 - `tests/` — `load.js` (Node harness: `load('all', { seed, patch })` returns every top-level name), `browser.js`
   (headless Chromium page; `window.AF_NO_PAUSE` is set so setups do not start paused), `t_*.js` suites, `fixtures/`.
 - `tools/` — benchmarks, generators, `runtests.sh`, `stage-app.js` (desktop staging).
