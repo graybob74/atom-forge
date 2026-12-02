@@ -2033,7 +2033,13 @@ list). Each fails on cc8a0fd (no exports, no wasmIn; grow: 0 module passes, 0.38
 added), mbdump.js, qeqdump.js. Suites run alone here: t_lint, t_wasm, t_threads (the threaded 3-D list the same as one
 thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left to the main session.
 
-## 1.43.1 (not yet released)
+## 1.44.0 (released 2026-12-01; built as 1.43.1)
+
+Release: the Settings fix below, on 1.43.0. The whole suite was not run for it (the owner, 2026-12-01: "don't do a
+full test run"); it ran on 1.43.0 the day before, and the one change since is two style rules. Run on this build:
+`t_lint`, `f_139` `limitrow`, `t_settings` (its three failures as on 1.42.0 and 1.43.0 on the test machine), and on
+the build before the version number changed `t_page` (one miss, the slow-motion button, a known flake). Tagged
+`v1.44.0`, so GitHub has it as a release with the Windows installers.
 
 - **Settings → Performance: the Particle limit stretched the window** (the owner, 2026-12-01: "it stretches out the
   window right now"). Since the desktop app got its four larger limits (item 127) the row has thirteen choices, each
