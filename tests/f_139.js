@@ -1487,6 +1487,18 @@ PARTS.fillrest = async (page, check) => { // (1.43, the rest of item 128: Fill f
     && r.part.n > 0 && r.part.n < r.all.n && Math.max(r.part.x, r.part.y, r.part.z) > 0.3 * r.d3.box[0] && r.all.n > 0.5 * 4 * r.d3.box[0] * r.d3.box[1] * r.d3.box[2] / Math.pow(2.352 * Math.SQRT2, 3) && Math.min(r.all.x, r.all.y, r.all.z) > 0.3 * r.d3.box[0],
     `1.43 Fill in the page: with water chosen a click fills the 12 × 8 nm box with ${r.water.o} molecules ("${r.help}") and one Undo takes them back; in the empty 3-D box Count offers Fill for copper ("${r.d3.help}"): a drag fills the rectangle drawn, through the box along the view (${r.part.n} atoms, ${(2 * Math.max(r.part.x, r.part.y, r.part.z)).toFixed(0)} Å deep), a click the rest of the box (${r.all.n.toLocaleString('en-US')} in all), in every direction`, '1.43 fill page: ' + JSON.stringify(r));
 };
+PARTS.limitrow = async (page, check) => { // (1.43.1: the particle limit's choices no longer push the Settings window's rows out to the right)
+  const { openPage } = require('./browser'), o = {};
+  for (const [name, big, w] of [['app', true, 1280], ['narrow', true, 400], ['page', false, 1280]]) { const own = await openPage({ big, viewport: { width: w, height: 860 }, settle: 600 });
+    o[name] = await own.page.evaluate(async () => { openSettings('perf'); await new Promise(r => setTimeout(r, 200)); const box = document.querySelector('#setModal .sbox'), s = $('segMax'), b = [...s.querySelectorAll('button')].filter(e => !e.hidden), R = box.getBoundingClientRect(), tops = [...new Set(b.map(e => Math.round(e.getBoundingClientRect().top)))];
+      const other = [...box.querySelectorAll('.spane:not([hidden]) .srow > .seg, .spane:not([hidden]) .srow > button')].filter(e => e.offsetParent).every(e => e.getBoundingClientRect().right <= R.right + 1);
+      const fits = b.every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= s.getBoundingClientRect().right + 1); b[b.length - 1].click(); await new Promise(r => setTimeout(r, 100));
+      return { n: b.length, over: box.scrollWidth - box.clientWidth, seg: Math.round(s.getBoundingClientRect().width), room: box.clientWidth, lines: tops.length, other, fits, set: SET.maxParts }; });
+    if (own.errors.length) check(false, '', '1.43.1 limit row page errors: ' + own.errors.join(' | ')); await own.browser.close(); }
+  const ok = (r, n, lines, set) => r.n === n && r.over === 0 && r.seg <= r.room && r.lines === lines && r.other && r.fits && r.set === set;
+  check(ok(o.app, 13, 2, 2000000) && ok(o.page, 9, 1, 100000) && o.narrow.n === 13 && o.narrow.over === 0 && o.narrow.seg <= o.narrow.room && o.narrow.lines >= 3 && o.narrow.fits,
+    `1.43.1 Settings, Particle limit: its thirteen choices in the desktop app take ${o.app.lines} lines ${o.app.seg} px wide in a window with ${o.app.room} px of room, which is no wider for it (${o.app.over} px over; it was 295), every other row's control inside the window, the last choice still sets two million; ${o.narrow.lines} lines in a 400 px window; the page's nine stay on one line`, '1.43.1 limit row: ' + JSON.stringify(o));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

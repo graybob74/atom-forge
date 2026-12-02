@@ -2033,6 +2033,20 @@ list). Each fails on cc8a0fd (no exports, no wasmIn; grow: 0 module passes, 0.38
 added), mbdump.js, qeqdump.js. Suites run alone here: t_lint, t_wasm, t_threads (the threaded 3-D list the same as one
 thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left to the main session.
 
+## 1.43.1 (not yet released)
+
+- **Settings → Performance: the Particle limit stretched the window** (the owner, 2026-12-01: "it stretches out the
+  window right now"). Since the desktop app got its four larger limits (item 127) the row has thirteen choices, each
+  with a cost tag as wide as its words ("up to ×125"), all on one line: 945 px in a window with 682 px of room. A row
+  of choices cannot get narrower than its buttons, so the whole tab became 977 px wide, 295 more than the window: it
+  scrolled sideways and every other row's control (Resolution, Threads, Run benchmark) sat past the right edge. In a
+  400 px window the page's own nine did the same (626 px in 366).
+  - Now the choices take the whole line under the name and wrap, each line filled (`.srow #segMax` in shell.html):
+    in the app's window two lines, 2k to 100k and 250k to 2M, 650 px wide and 0 px over; four lines in a 400 px
+    window; the page's nine on one line as before. No other tab had a row wider than its window (checked: all seven,
+    app and page, 1,280 and 400 px). Nothing but the style changed.
+  - Test: `f_139` `limitrow`.
+
 ## 1.43.0 (released 2026-11-30; built as 1.42.1)
 
 Release: Fill for everything (item 128 whole) and the desktop app's particle limit of up to two million (item 127).

@@ -1002,6 +1002,11 @@ input.sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; 
 .rlb { display: inline-block; margin-left: 7px; padding: 0 6px; border-radius: 9px; border: 1px solid #2f9fb3; color: #2f9fb3; font: 600 10px var(--font-data, ui-monospace, monospace); line-height: 15px; vertical-align: 1px; white-space: nowrap; }
 .srow { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
 .srow .seg { flex: 0 1 330px; }
+/* The particle limit has many choices (nine; thirteen in the desktop app), each with a cost tag as wide as its words: on one
+   line they were 945 px in a 682 px window and pushed every row of the tab out to the right (1.43.1). They take the
+   whole line under the name and wrap, each line filled. */
+.srow #segMax { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; }
+.srow #segMax button { flex: 1 0 auto; }
 .srow .skey { flex: 0 1 330px; font-size: 13px; }
 .srow .prio { flex: 0 1 390px; display: flex; align-items: center; gap: 8px; } .srow .prio .prioauto { flex: 0 0 auto; white-space: nowrap; font-size: 13px; } .srow .prio input { flex: 1; } .srow .prio small { color: var(--muted); font-size: 12px; }
 .check.sbig { align-items: flex-start; gap: 9px; }
