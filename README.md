@@ -75,7 +75,8 @@ tools/runtests.sh                  # every test suite (about 15 minutes or more)
 The quantum-bonds methods (GFN1-xTB, GFN2-xTB, their D3 and D4 dispersion) are JavaScript translations of tblite,
 simple-dftd3 and dftd4, which are under the GNU Lesser General Public License, version 3 or later; so are the
 translations (`tools/xtb/`, `src/xtb.js`). `THIRD-PARTY-NOTICES.md` says what came from where and how to build the
-game with your own version of those parts; the licence texts are `COPYING.LESSER`, `COPYING` and `LICENSES/`.
+game with your own version of those parts; the licence texts are in `LICENSES/`. `LICENSE.md` says which terms
+cover what: those parts on their own licences, and no licence granted for the rest of the game.
 
 The page also carries g-xTB 2.0.1 as [axtb](https://github.com/atomsforhumanity/axtb) computes it (LGPL-3.0-or-later),
 compiled to WebAssembly from the source in `gx/` (axtb's crates with Atom Forge's changes, `gx/README.md`); axtb's own

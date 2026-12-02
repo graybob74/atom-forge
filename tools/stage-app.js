@@ -10,5 +10,5 @@ fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'index.html'), head + fs.readFileSync(path.join(root, 'dist', 'atom-forge.html'), 'utf8') + '\n</body></html>\n');
 // other people's work (1.39.6): the notices and licence texts go with the app as files too (the page shows them in Help)
 const lic = path.join(out, 'licenses'); fs.mkdirSync(lic, { recursive: true });
-for (const [f, n] of [['THIRD-PARTY-NOTICES.md', 'THIRD-PARTY-NOTICES.md'], ['COPYING.LESSER', 'COPYING.LESSER.txt'], ['COPYING', 'COPYING.txt'], ['LICENSES/Apache-2.0.txt', 'Apache-2.0.txt'], ['gx/axtb/NOTICE', 'axtb-NOTICE.txt'], ['gx/CRATES.md', 'gxtb-module-crates.md']]) fs.copyFileSync(path.join(root, f), path.join(lic, n));
+for (const [f, n] of [['LICENSE.md', 'LICENSE.md'], ['THIRD-PARTY-NOTICES.md', 'THIRD-PARTY-NOTICES.md'], ['LICENSES/LGPL-3.0.txt', 'COPYING.LESSER.txt'], ['LICENSES/GPL-3.0.txt', 'COPYING.txt'], ['LICENSES/Apache-2.0.txt', 'Apache-2.0.txt'], ['gx/axtb/NOTICE', 'axtb-NOTICE.txt'], ['gx/CRATES.md', 'gxtb-module-crates.md']]) fs.copyFileSync(path.join(root, f), path.join(lic, n));
 console.log('staged', path.join(out, 'index.html'));

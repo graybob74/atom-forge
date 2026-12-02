@@ -16,8 +16,10 @@ if (k0 < 0 || k1 < 0) throw new Error('pair kernel markers not found in engine.j
 const kernel = `/* ---- pair kernel for the workers ---- */\nconst PAIR_KERNEL_SRC = ${JSON.stringify(eng.slice(k0, k1))};`;
 // other people's work (1.39.6): THIRD-PARTY-NOTICES.md and the licence texts it names, shown in Help; a page handed on
 // alone still carries them (the notices' paragraphs unwrapped: the Help box wraps them itself)
-const NOTICE_FILES = [['THIRD-PARTY-NOTICES.md', 'Notices'], ['COPYING.LESSER', 'GNU Lesser General Public License, version 3'], ['COPYING', 'GNU General Public License, version 3'], ['LICENSES/Apache-2.0.txt', 'Apache License, version 2.0'], ['gx/axtb/NOTICE', 'axtb: upstream work (its own notice)'], ['gx/CRATES.md', 'Rust crates in the g-xTB module, their licences']];
-const notices = `/* ---- notices and licence texts ---- */\nconst AF_NOTICES = ${JSON.stringify(NOTICE_FILES.map(([f, t]) => '=== ' + t + ' (' + f + ') ===\n\n' + (f === 'THIRD-PARTY-NOTICES.md' ? fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/([^\n])\n[ \t]*(?=[^\n\-|# \t])/g, '$1 ') : fs.readFileSync(path.join(__dirname, f), 'utf8')).trim()).join('\n\n\n'))};`;
+// (1.44.1: LICENSE.md first, the terms of the whole; the two GNU texts moved from the top folder into LICENSES/, where GitHub
+// no longer takes them for the licence of everything here)
+const NOTICE_FILES = [['LICENSE.md', 'Atom Forge: its licence'], ['THIRD-PARTY-NOTICES.md', 'Notices'], ['LICENSES/LGPL-3.0.txt', 'GNU Lesser General Public License, version 3'], ['LICENSES/GPL-3.0.txt', 'GNU General Public License, version 3'], ['LICENSES/Apache-2.0.txt', 'Apache License, version 2.0'], ['gx/axtb/NOTICE', 'axtb: upstream work (its own notice)'], ['gx/CRATES.md', 'Rust crates in the g-xTB module, their licences']];
+const notices = `/* ---- notices and licence texts ---- */\nconst AF_NOTICES = ${JSON.stringify(NOTICE_FILES.map(([f, t]) => '=== ' + t + ' (' + f + ') ===\n\n' + (/\.md$/.test(f) && f !== 'gx/CRATES.md' ? fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/([^\n])\n[ \t]*(?=[^\n\-|# \t])/g, '$1 ') : fs.readFileSync(path.join(__dirname, f), 'utf8')).trim()).join('\n\n\n'))};`;
 const js = wasmConst + '\n' + gxConst + '\n' + notices + '\n' + FILES.map(f => `/* ---- ${f} ---- */\n` + strip(src(f))).join('\n') + '\n' + kernel;
 const out = src('shell.html') + '\n' + src('body.html') + '\n<script>\n\'use strict\';\n' + js + '\n</script>\n';
 fs.writeFileSync(path.join(__dirname, 'dist', 'atom-forge.html'), out);

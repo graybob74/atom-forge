@@ -2033,6 +2033,24 @@ list). Each fails on cc8a0fd (no exports, no wasmIn; grow: 0 module passes, 0.38
 added), mbdump.js, qeqdump.js. Suites run alone here: t_lint, t_wasm, t_threads (the threaded 3-D list the same as one
 thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left to the main session.
 
+## 1.44.1 (not yet released)
+
+- **The licence, said correctly** (the owner, 2026-12-01, when Patch showed the whole project as LGPL-3.0: "make the
+  licence whatever is legally correct"). The two GNU licence texts sat in the top folder as `COPYING` and
+  `COPYING.LESSER`, which they have to accompany the LGPL parts but which GitHub reads as the licence of everything
+  in the repository ("LGPL-3.0"), and Patch took that for the game's code and art. That was never said by the owner:
+  only the quantum-bonds translations and the g-xTB module are under the LGPL (THIRD-PARTY-NOTICES.md).
+  - Now `LICENSE.md` says which terms cover what: other people's work on its own licences (LGPL-3.0-or-later,
+    Apache-2.0, MIT), and for the rest, Atom Forge's own, no licence granted, with the one permission the LGPL asks
+    of a work that contains LGPL parts (version 3, section 4: to change those parts, run the game with them, and
+    reverse engineer it to debug them). This grants nothing new and takes nothing away: it is what held already with
+    nothing stated, written down. It was chosen because it can be changed later (opening the game's own code can be
+    done any time; it cannot be taken back), and it is not legal advice.
+  - The GNU texts moved to `LICENSES/LGPL-3.0.txt` and `LICENSES/GPL-3.0.txt`, still with the parts they cover, in
+    Help (first of the texts there is now `LICENSE.md`) and beside the Windows app's page (same file names there as
+    before). `build.js`, `tools/stage-app.js`, `tools/runtests.js`, README and the notices name the new places.
+  - Test: `f_139` `notices` (LICENSE.md first in the page's texts; no licence text left in the top folder).
+
 ## 1.44.0 (released 2026-12-01; built as 1.43.1)
 
 Release: the Settings fix below, on 1.43.0. The whole suite was not run for it (the owner, 2026-12-01: "don't do a

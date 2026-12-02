@@ -20,7 +20,7 @@ const DUR = path.join(REPO, 'tests', '.tmp', 'durations.json');
 fs.rmSync(SNAP, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 for (const d of ['src', 'tests', 'tools']) fs.cpSync(path.join(REPO, d), path.join(SNAP, d), { recursive: true, filter: (s) => !s.includes(`${path.sep}.tmp`) });
 fs.copyFileSync(path.join(REPO, 'build.js'), path.join(SNAP, 'build.js')); fs.mkdirSync(path.join(SNAP, 'dist'));
-for (const f of ['THIRD-PARTY-NOTICES.md', 'COPYING.LESSER', 'COPYING', 'LICENSES/Apache-2.0.txt', 'gx/axtb/NOTICE', 'gx/CRATES.md']) { fs.mkdirSync(path.dirname(path.join(SNAP, f)), { recursive: true }); fs.copyFileSync(path.join(REPO, f), path.join(SNAP, f)); } // (the notices and licence texts build.js puts in the page, 1.39.6)
+for (const f of ['LICENSE.md', 'THIRD-PARTY-NOTICES.md', 'LICENSES/LGPL-3.0.txt', 'LICENSES/GPL-3.0.txt', 'LICENSES/Apache-2.0.txt', 'gx/axtb/NOTICE', 'gx/CRATES.md']) { fs.mkdirSync(path.dirname(path.join(SNAP, f)), { recursive: true }); fs.copyFileSync(path.join(REPO, f), path.join(SNAP, f)); } // (the notices and licence texts build.js puts in the page, 1.39.6)
 try { execFileSync(process.execPath, ['build.js'], { cwd: SNAP, stdio: 'ignore' }); } catch (e) { console.log('BUILD FAILED'); process.exit(1); }
 const env = { ...process.env };
 if (fs.existsSync(path.join(REPO, 'node_modules'))) env.AF_NODE_MODULES = path.join(REPO, 'node_modules'); // (a PC: the test tools installed in the repository)

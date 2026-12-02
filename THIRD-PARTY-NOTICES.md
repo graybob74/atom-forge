@@ -8,7 +8,7 @@ This file covers the quantum-bonds code (Settings → Experimental → Bond orde
 The quantum-bonds methods are translations into JavaScript of published open-source Fortran programs. A translation
 is a modified version of the original, so these files are distributed under the originals' licence, the GNU Lesser
 General Public License, version 3 or (at your option) any later version (LGPL-3.0-or-later). Its text is in
-`COPYING.LESSER`, and the GNU General Public License it builds on in `COPYING`.
+`LICENSES/LGPL-3.0.txt`, and the GNU General Public License it builds on in `LICENSES/GPL-3.0.txt`.
 
 | Original | Licence | What was taken | Where it is here |
 | --- | --- | --- | --- |
