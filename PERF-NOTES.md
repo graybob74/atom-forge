@@ -2050,6 +2050,13 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
     Help (first of the texts there is now `LICENSE.md`) and beside the Windows app's page (same file names there as
     before). `build.js`, `tools/stage-app.js`, `tools/runtests.js`, README and the notices name the new places.
   - Test: `f_139` `notices` (LICENSE.md first in the page's texts; no licence text left in the top folder).
+  - *Where the source is, said in the game* (2026-12-02, after the owner set the game closed source on Patch and
+    asked whether that breaks the LGPL). It does not, while the LGPL parts' source can be had: Patch's setting is about
+    who reads the project's source on Patch, and the source of those parts is in the public repository. But the
+    notices in Help said "everything needed is in this repository" without its address, so someone playing on
+    another site had the listing's link to go by and nothing in the game. `LICENSE.md` and the notices now give the
+    address, https://github.com/graybob74/atom-forge. If the repository is ever made private, the LGPL parts and what
+    builds the game with them have to stay public somewhere, and this address has to follow.
 
 ## 1.44.0 (released 2026-12-01; built as 1.43.1)
 

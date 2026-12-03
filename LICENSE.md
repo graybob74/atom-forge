@@ -14,6 +14,10 @@ Atom Forge is made of two kinds of things, and they are on different terms.
 
 `THIRD-PARTY-NOTICES.md` says what came from where, what was changed, and what has not been gone through yet.
 
+The source of these parts, with the changes made to them and what is needed to build the game with your own versions
+of them, is at https://github.com/graybob74/atom-forge, wherever you got the game (this page, the Windows app, or a
+site that hosts it).
+
 ## Everything else: Atom Forge's own
 
 No licence is granted for the rest: the game's own code, data, pictures and text. The repository is public so that it
