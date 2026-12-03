@@ -133,6 +133,13 @@ speed readout: on two cores the chain setup can't hold 1× and shows 1/1.3×) ca
    the page + `</body></html>` (tests/browser.js). That head holds `[hidden]{display:none!important}`, which hides
    every closed window: published bare (the file-publishing tool adds nothing), all of them showed at once and the
    crash dialog's Close did nothing. Keep the artifact's capabilities `sample` and `downloads` declared.
+5. The game is also on Patch (patch.gg/games/graybob/atom-forge, since 1.44.0; the project's home is this GitHub
+   repository). When the owner asks for a release there: the release commit needs the tag `v1.xx.0` on GitHub first
+   (a session that cannot push tags asks the owner to create it: Releases → Draft a new release; the tag also makes
+   the workflow attach the installers). Then, in a clean checkout of that commit: `node tools/stage-app.js`,
+   `pch init --project graybob/atom-forge --version 1.xx.0 --files desktop/dist-app --channel public`,
+   `pch check desktop/dist-app`, and `pch publish` with a changelog written for players. Patch shows the game in a
+   frame that allows neither downloads nor new tabs, and nothing from other hosts but fonts.
 
 ## Known limits (documented, not bugs to chase without a plan)
 

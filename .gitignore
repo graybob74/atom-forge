@@ -5,3 +5,5 @@ desktop/src-tauri/gen/
 tests/.tmp/
 kernel/target/
 gx/target/
+# Patch's release file, written by `pch init` for one publish (its version changes each time; pch wants a clean tree)
+/patch.json

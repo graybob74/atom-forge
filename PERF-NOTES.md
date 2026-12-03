@@ -2033,7 +2033,16 @@ list). Each fails on cc8a0fd (no exports, no wasmIn; grow: 0 module passes, 0.38
 added), mbdump.js, qeqdump.js. Suites run alone here: t_lint, t_wasm, t_threads (the threaded 3-D list the same as one
 thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left to the main session.
 
-## 1.44.1 (not yet released)
+## 1.45.0 (released 2026-12-02; built as 1.44.1)
+
+Release: the licence said correctly, and the source of the LGPL parts carried in the game and handed over from Help.
+Nothing in the physics changed since 1.44.0 (src: Help's text and two click handlers in ui.js, one style rule, the
+build's embedded texts and archive; the desktop shell's list of addresses it opens). The whole suite was not run, as
+for 1.44.0 at the owner's word then; run on this build: `t_lint`, `t_settings` (its three failures as on
+every build on the test machine), `f_139` `notices`, `lgplzip` and `limitrow`, and `t_page` (one miss with the
+others running beside it, the slow-motion button, a known flake; it passed alone on the same code before the
+version number changed). Also released on Patch
+(patch.gg/games/graybob/atom-forge), from the staged folder, tag `v1.45.0`.
 
 - **The licence, said correctly** (the owner, 2026-12-01, when Patch showed the whole project as LGPL-3.0: "make the
   licence whatever is legally correct"). The two GNU licence texts sat in the top folder as `COPYING` and
