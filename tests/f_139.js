@@ -1499,6 +1499,46 @@ PARTS.limitrow = async (page, check) => { // (1.43.1: the particle limit's choic
   check(ok(o.app, 13, 2, 2000000) && ok(o.page, 9, 1, 100000) && o.narrow.n === 13 && o.narrow.over === 0 && o.narrow.seg <= o.narrow.room && o.narrow.lines >= 3 && o.narrow.fits,
     `1.43.1 Settings, Particle limit: its thirteen choices in the desktop app take ${o.app.lines} lines ${o.app.seg} px wide in a window with ${o.app.room} px of room, which is no wider for it (${o.app.over} px over; it was 295), every other row's control inside the window, the last choice still sets two million; ${o.narrow.lines} lines in a 400 px window; the page's nine stay on one line`, '1.43.1 limit row: ' + JSON.stringify(o));
 };
+PARTS.lgplzip = async (page, check) => { // (1.44.1: the source of the LGPL parts comes with the game itself: an archive in the page, handed over from Help)
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), { lgplFiles, unzip } = require('../tools/lgplzip.js');
+  const built = fs.readFileSync(path.join(root, 'dist', 'atom-forge.html'), 'utf8'), zipFile = fs.readFileSync(path.join(root, 'src', 'lgpl-source.zip'));
+  const m = built.match(/const AF_LGPL_ZIP_B64 = "([A-Za-z0-9+/=]+)";/), inPage = m ? Buffer.from(m[1], 'base64') : Buffer.alloc(0), files = unzip(inPage), names = Object.keys(files);
+  // the archive is the files as they are now (in the suite's copy of the repository only part of them is there: those are compared)
+  const whole = fs.existsSync(path.join(root, '.git')) && fs.existsSync(path.join(root, 'gx', 'Cargo.toml')), want = whole ? lgplFiles() : names.filter(n => n !== 'README.md' && fs.existsSync(path.join(root, n))).map(n => [n, n]);
+  const stale = want.filter(([n, f]) => !files[n] || !files[n].equals(fs.readFileSync(path.join(root, f)))).map(x => x[0]), extra = whole ? names.filter(n => !want.some(w => w[0] === n)) : [];
+  const has = (re) => names.some(n => re.test(n)), readme = (files['README.md'] || '').toString();
+  // what its README tells a reader to do is true of the page: each part sits in it as the block named
+  const xa = built.indexOf('/* ---- xtb.js ---- */\n'), xb = built.indexOf('\n/* ---- ', xa + 10), block = xa >= 0 ? built.slice(xa + 23, xb) : '', xtb = fs.readFileSync(path.join(root, 'src', 'xtb.js'), 'utf8');
+  const gx = fs.readFileSync(path.join(root, 'src', 'wasm', 'gxtb.wasm')).toString('base64'), gxIn = built.includes('const GXTB_WASM_B64 = "' + gx + '";');
+  const stage = fs.readFileSync(path.join(root, 'tools', 'stage-app.js'), 'utf8').includes('atom-forge-lgpl-parts-source.zip');
+  check(inPage.equals(zipFile) && names.length > 150 && !stale.length && !extra.length && has(/^tools\/xtb\/gfn2\.js$/) && has(/^tools\/xtb\/mksrc\.js$/) && has(/^gx\/src\/lib\.rs$/) && has(/^gx\/axtb\/crates\/gxtb\/src\/scf\.rs$/) && has(/^gx\/Cargo\.toml$/) && has(/^LICENSES\/LGPL-3\.0\.txt$/) && has(/^LICENSES\/GPL-3\.0\.txt$/) && has(/^THIRD-PARTY-NOTICES\.md$/) && has(/^\.github\/workflows\/gxtb\.yml$/)
+    && /\/\* ---- xtb\.js ---- \*\//.test(readme) && /const GXTB_WASM_B64 = "/.test(readme) && /wasm32-wasip1/.test(readme) && block.trim() === xtb.trim() && gxIn && stage,
+    `1.44.1 the source of the LGPL parts comes with the game: the page carries an archive of ${names.length} files (${(inPage.length / 1e6).toFixed(2)} MB; the quantum-bonds translations, the g-xTB module's Rust with Atom Forge's changes, its build recipe, the licence texts and notices), each the same as the file in the repository now${whole ? '' : ' (those this copy of the repository has)'}; its README's two steps hold for the page (the xtb.js block is src/xtb.js as it stands, the g-xTB module is the base64 on the line named); the Windows app gets the archive in its licenses folder`,
+    '1.44.1 lgpl archive: ' + JSON.stringify({ inPage: inPage.length, file: zipFile.length, names: names.length, whole, stale: stale.slice(0, 8), extra: extra.slice(0, 8), block: block.length, xtb: xtb.length, gxIn, stage }) + ' (after a change in tools/xtb, gx, LICENSES or the notices: node tools/lgplzip.js, then node build.js)');
+  let own = null; if (!page) { const { openPage } = require('./browser'); own = await openPage({ settle: 600 }); page = own.page; }
+  const r = await page.evaluate(() => { openHelp(); const a = $('lgplZip'); a.scrollIntoView(); return { link: !!a, text: a.textContent, size: $('lgplSize').textContent, shown: a.offsetParent !== null, gh: [...document.querySelectorAll('#helpModal a[data-wiki]')].map(e => e.getAttribute('href')), len: lgplSource().length }; });
+  let got = null; try { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('#lgplZip')]); const p = await d.path(); got = { name: d.suggestedFilename(), same: !!p && fs.readFileSync(p).equals(zipFile) }; } catch (e) { got = { error: String(e).slice(0, 160) }; }
+  await page.evaluate(() => hideModal('helpModal'));
+  if (own) { if (own.errors.length) check(false, '', '1.44.1 lgpl archive page errors: ' + own.errors.join(' | ')); await own.browser.close(); }
+  check(r.link && r.shown && /download the source of the LGPL parts/.test(r.text) && /zip archive, 1\.\d MB/.test(r.size) && r.len === zipFile.length && r.gh.length === 1 && r.gh[0] === 'https://github.com/graybob74/atom-forge/' && got.name === 'atom-forge-lgpl-parts-source.zip' && got.same,
+    `1.44.1 Help, Other people's work: "${r.text}" ${r.size} hands over ${got.name}, byte for byte the archive in the repository, with no site asked; the repository's address is beside it as a second place`, '1.44.1 lgpl download: ' + JSON.stringify({ r, got }));
+  // inside another site's page, set up as Patch's play page is (another origin; a sandbox that allows neither downloads nor new tabs): the archive's own address, to copy
+  const http = require('http'), D = require('./deps'), { chromium } = D.dep('playwright'), html = fs.readFileSync(path.join(__dirname, 'skeleton-head.html'), 'utf8') + built + '</body></html>';
+  const game = http.createServer((q, w) => { const u = q.url.split('?')[0], body = u === '/' ? Buffer.from(html) : u === '/licenses/atom-forge-lgpl-parts-source.zip' ? zipFile : null; if (!body) { w.writeHead(404); w.end(); return; } w.writeHead(200, { 'Content-Type': u === '/' ? 'text/html; charset=utf-8' : 'application/zip', 'Content-Length': body.length }); w.end(q.method === 'HEAD' ? undefined : body); });
+  const host = http.createServer((q, w) => { w.writeHead(200, { 'Content-Type': 'text/html' }); w.end(`<!doctype html><title>host</title><iframe src="http://127.0.0.1:${game.address().port}/" style="position:fixed;inset:0;width:100%;height:100%;border:0" sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms" allow="fullscreen; gamepad; autoplay; clipboard-write"></iframe>`); });
+  await new Promise(res => game.listen(0, '127.0.0.1', res)); await new Promise(res => host.listen(0, '127.0.0.1', res));
+  const browser = await chromium.launch(D.launchOpts({ headless: true })), ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 860 } }), pg = await ctx.newPage(), h = {};
+  try { await pg.goto(`http://localhost:${host.address().port}/`); await pg.waitForFunction(() => window.frames.length > 0, null, { timeout: 20000 }); const g = pg.frames().find(f => f.url().includes(':' + game.address().port)); await g.waitForFunction(() => typeof openHelp === 'function' && typeof W !== 'undefined', null, { timeout: 30000 });
+    await g.evaluate(() => { openHelp(); $('lgplZip').scrollIntoView({ block: 'center' }); }); await g.waitForFunction(() => !$('lgplAt').hidden, null, { timeout: 10000 }).catch(() => {});
+    try { await Promise.all([pg.waitForEvent('download', { timeout: 4000 }), g.click('#lgplZip')]); h.dl = true; } catch (e) { h.dl = false; }
+    try { await Promise.all([ctx.waitForEvent('page', { timeout: 3000 }), g.click('#helpModal a[data-wiki]')]); h.tab = true; } catch (e) { h.tab = false; }
+    Object.assign(h, await g.evaluate(() => ({ shown: !$('lgplAt').hidden, url: $('lgplUrl').textContent }))); await g.click('#lgplCopy'); await pg.waitForTimeout(300); h.btn = await g.evaluate(() => $('lgplCopy').textContent);
+    h.gives = h.url ? await new Promise(res => http.get(h.url, (x) => { const c = []; x.on('data', d => c.push(d)); x.on('end', () => res(x.statusCode === 200 && Buffer.concat(c).equals(zipFile))); }).on('error', () => res(false))) : false;
+  } catch (e) { h.error = String(e).slice(0, 200); }
+  await browser.close(); game.close(); host.close();
+  check(h.dl === false && h.tab === false && h.shown && /\/licenses\/atom-forge-lgpl-parts-source\.zip$/.test(h.url) && /Copied|Select it and copy/.test(h.btn) && h.gives === true,
+    `1.44.1 inside another site's page, set up as Patch's is (it lets the game neither download nor open a tab: neither happened here), Help gives the archive's own address beside the game, ${String(h.url).replace(/^http:\/\/[^/]+/, '…')}, with a button that copies it ("${h.btn}"), and that address answers with the archive, byte for byte`, '1.44.1 lgpl in a sandbox: ' + JSON.stringify(h));
+};
 module.exports = async function f139(page, check, say, openPage, only) {
   for (const [k, f] of Object.entries(PARTS)) {
     if (only && only.length && !only.includes(k)) continue;

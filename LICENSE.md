@@ -14,9 +14,9 @@ Atom Forge is made of two kinds of things, and they are on different terms.
 
 `THIRD-PARTY-NOTICES.md` says what came from where, what was changed, and what has not been gone through yet.
 
-The source of these parts, with the changes made to them and what is needed to build the game with your own versions
-of them, is at https://github.com/graybob74/atom-forge, wherever you got the game (this page, the Windows app, or a
-site that hosts it).
+The source of these parts, with the changes made to them and how to run the game with your own versions of them,
+comes with the game itself, wherever you got it: Help → Other people's work → Download the source of the LGPL parts
+(the Windows app also has it in its `licenses` folder). It is also at https://github.com/graybob74/atom-forge.
 
 ## Everything else: Atom Forge's own
 

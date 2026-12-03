@@ -27,8 +27,9 @@ The methods themselves: GFN1-xTB (Grimme, Bannwarth, Shushkov, J. Chem. Theory C
 Ehlert, Hansen, Grimme, J. Comput. Chem. 44, 2120 (2023)).
 
 **Changing these parts yourself.** The LGPL gives everyone who receives the page or the app the right to change the
-LGPL parts and run the game with their version. Everything needed is in this repository,
-https://github.com/graybob74/atom-forge: edit the files in
+LGPL parts and run the game with their version. Everything needed comes with the game (Help → Other people's work →
+Download the source of the LGPL parts: an archive with these files and a README that says how to put a changed
+version into the page) and is in this repository, https://github.com/graybob74/atom-forge: edit the files in
 `tools/xtb/`, run `node tools/xtb/mksrc.js`, then `node build.js` (and `desktop/` for the Windows app).
 
 ### g-xTB, through axtb (a WebAssembly module in the page)

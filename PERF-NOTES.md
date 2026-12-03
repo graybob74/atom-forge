@@ -2050,13 +2050,35 @@ thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left
     Help (first of the texts there is now `LICENSE.md`) and beside the Windows app's page (same file names there as
     before). `build.js`, `tools/stage-app.js`, `tools/runtests.js`, README and the notices name the new places.
   - Test: `f_139` `notices` (LICENSE.md first in the page's texts; no licence text left in the top folder).
-  - *Where the source is, said in the game* (2026-12-02, after the owner set the game closed source on Patch and
-    asked whether that breaks the LGPL). It does not, while the LGPL parts' source can be had: Patch's setting is about
-    who reads the project's source on Patch, and the source of those parts is in the public repository. But the
-    notices in Help said "everything needed is in this repository" without its address, so someone playing on
-    another site had the listing's link to go by and nothing in the game. `LICENSE.md` and the notices now give the
-    address, https://github.com/graybob74/atom-forge. If the repository is ever made private, the LGPL parts and what
-    builds the game with them have to stay public somewhere, and this address has to follow.
+  - *The source of the LGPL parts comes with the game* (2026-12-02; the owner set the game closed source on Patch,
+    asked whether that breaks the LGPL, and then for a link in the game's licensing to those parts, "not just to the
+    github, in case i make it private"). Closed source on Patch does not break it: that setting is about who reads
+    the project's source on Patch, and the LGPL asks that whoever gets the game can get the source of the LGPL parts
+    and run the game with versions of their own. Until now that rested on the public repository alone, and the
+    notices in Help said "everything needed is in this repository" without even its address.
+    - `tools/lgplzip.js` makes `src/lgpl-source.zip` (190 files, 4.21 MB of source in 1.29 MB: `tools/xtb/`, `gx/`,
+      `.github/workflows/gxtb.yml`, the licence texts, the notices, `LICENSE.md`, and a README,
+      `tools/lgpl-source-readme.md`, that says how to put a changed part into the page: both parts sit in the page
+      as marked blocks, the `/* ---- xtb.js ---- */` block and the `const GXTB_WASM_B64 = "…"` line). `build.js` puts
+      the archive into the page (`AF_LGPL_ZIP_B64`; the page grows from 9.29 to 11.01 MB) and `tools/stage-app.js`
+      beside the Windows app's page (`licenses/atom-forge-lgpl-parts-source.zip`).
+    - Help → Other people's work has a link, "download the source of the LGPL parts (a zip archive, 1.3 MB)", which
+      hands over that archive from the page itself: no site is asked.
+    - *On Patch that link alone would not work.* Patch shows the game inside its own page in a frame that allows
+      neither downloads nor new tabs (`sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms"`,
+      read from its play page); in a page set up the same way the download did nothing and the repository's link was
+      refused ("Blocked opening … in a sandboxed frame"). But the files of a release can be opened by their own
+      address there (the notices file of 1.44.0 answers 200), and copying to the clipboard is allowed. So where the
+      game runs from a web address and the archive answers beside it, Help also shows that address with a Copy
+      button: in the same set-up the address was shown, the button copied it, and the address gave the archive,
+      1,287,925 bytes, the same file. Not shown in the desktop app or in a page saved alone.
+    - The repository's address is still given as a second place (`LICENSE.md`, the notices, Help; the desktop
+      shell's `open_wiki` now also opens addresses under github.com/graybob74/atom-forge/). **If the repository is
+      made private, take that address out of those three places**; nothing else is needed, since the game carries
+      the source. For Patch, the release's folder must be the staged one (`desktop/dist-app`, which has `licenses/`).
+    - After a change in `tools/xtb/`, `gx/`, `LICENSES/`, the notices or `LICENSE.md`: `node tools/lgplzip.js`, then
+      `node build.js`. Tests: `f_139` `lgplzip` (the archive is the files as they are; its README's steps hold for
+      the page; the download; the address inside a sandboxed frame).
 
 ## 1.44.0 (released 2026-12-01; built as 1.43.1)
 

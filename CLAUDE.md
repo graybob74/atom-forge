@@ -69,6 +69,10 @@ The owner tests it on Windows (Ryzen 7950X3D, 16 threads, RTX 3090) and reports 
 - `tools/` — benchmarks, generators, `runtests.sh`, `stage-app.js` (desktop staging).
 - `desktop/` — the Tauri shell. `.github/workflows/main.yml` builds the Windows `.msi`/`.exe` on every push to `main`.
 - `PERF-NOTES.md` — the change log by version, design notes, known limits, the after-1.00 list. Read it first.
+- `src/lgpl-source.zip` — the source of the LGPL parts, carried in the page and handed over from Help (1.44.1), made by
+  `node tools/lgplzip.js`: run it, then `node build.js`, after any change in `tools/xtb/`, `gx/`, `LICENSES/`,
+  THIRD-PARTY-NOTICES.md or LICENSE.md (`f_139` `lgplzip` fails otherwise). A release for Patch uploads the staged
+  folder `desktop/dist-app` (`node tools/stage-app.js`): its `licenses/` holds the archive Help gives the address of.
 - `LICENSE.md` — which terms cover what (1.44.1): other people's parts on their own licences (texts in `LICENSES/`),
   no licence granted for the game's own. Keep licence texts out of the top folder: GitHub, and Patch after it, take
   one there for the licence of the whole project. The terms of the owner's own code are the owner's to change.

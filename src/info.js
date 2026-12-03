@@ -261,7 +261,8 @@ function infoElHTML(Z, anti) {
 }
 function infoPHTML(key) { const e = key && P_INFO[key]; return e ? infoHTML(e[0], e[1]) : ''; }
 /* Read more: the desktop app opens the article in the player's browser (the shell's open_wiki command); the page
-   follows the link into a new tab. */
+   follows the link into a new tab. Help's links to the source of the LGPL parts (1.44.1) go the same way. Where a
+   host lets a game open nothing (Patch), the address is the link's own words, to be read and typed. */
 function infoLink(e) {
   const a = e.target && e.target.closest && e.target.closest('a[data-wiki]'); if (!a) return;
   const T = typeof window !== 'undefined' && window.__TAURI__;

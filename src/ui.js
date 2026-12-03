@@ -6632,7 +6632,24 @@ const KEYS = [['Simulation', [['Space', 'Play / pause'], ['.', 'One frame'], ['R
   ['Selection', [['Ctrl+C / Ctrl+V', 'Copy / paste'], ['Ctrl+A', 'Select all'], ['Delete', 'Delete the selected particle']]],
   ['Help', [['?', 'This list'], ['Shift+F10, menu key', 'Quick menu at the mouse'], ['Long press', 'Quick menu (touch, pen)']]]];
 /* Help (0.70): getting started, moving around, keeping, and what the simulation does and does not do. */
-function openHelp() { $('helpVer').textContent = `Atom Forge ${document.title.replace(/^Atom Forge /, '')}.`; const lt = $('licText'); if (lt && !lt.textContent && typeof AF_NOTICES === 'string') lt.textContent = AF_NOTICES; showModal('helpModal'); } // (1.39.6: the notices and licence texts of other people's work, embedded by build.js)
+/* Help → Other people's work → Download the source (1.44.1): the source of the LGPL parts is in the page itself
+   (AF_LGPL_ZIP_B64, tools/lgplzip.js), so it can be had wherever the page is, with no site to depend on. */
+function lgplSource() { if (typeof AF_LGPL_ZIP_B64 !== 'string') return null; const b = atob(AF_LGPL_ZIP_B64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+if (typeof document !== 'undefined') document.addEventListener('click', (e) => { const a = e.target && e.target.closest && e.target.closest('#lgplZip'); if (!a) return; e.preventDefault(); const u = lgplSource(); if (!u) { log('tool', 'This copy of the page was built without the source archive'); return; } fileSave('atom-forge-lgpl-parts-source.zip', new Blob([u], { type: 'application/zip' }), 'application/zip'); });
+/* Where the game is shown inside another site's page (Patch), that site decides what the game may do, and a download or a
+   new tab may be among what it does not allow. The archive is also a file beside the page there (licenses/, as
+   tools/stage-app.js lays it), so Help gives that file's address to copy: asked for once, and shown only where the file
+   answers (a web address; not the desktop app, not a page saved alone). */
+let _lgplAsked = false;
+function lgplAddress() {
+  if (_lgplAsked || typeof location === 'undefined' || !/^https?:$/.test(location.protocol) || (typeof window !== 'undefined' && window.__TAURI__)) return; _lgplAsked = true;
+  let url; try { url = new URL('licenses/atom-forge-lgpl-parts-source.zip', location.href.split(/[?#]/)[0]).href; } catch (e) { return; }
+  fetch(url, { method: 'HEAD' }).then((r) => { if (!r.ok) return; $('lgplUrl').textContent = url; $('lgplAt').hidden = false; }).catch(() => {});
+}
+if (typeof document !== 'undefined') document.addEventListener('click', (e) => { if (!(e.target && e.target.id === 'lgplCopy')) return; const url = $('lgplUrl').textContent, b = e.target, done = (ok) => { b.textContent = ok ? 'Copied' : 'Select it and copy'; setTimeout(() => { b.textContent = 'Copy address'; }, 2500); };
+  const sel = () => { const r = document.createRange(); r.selectNodeContents($('lgplUrl')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); let ok = false; try { ok = document.execCommand('copy'); } catch (x) { /* the address stays selected */ } done(ok); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => done(true), sel); else sel(); });
+function openHelp() { $('helpVer').textContent = `Atom Forge ${document.title.replace(/^Atom Forge /, '')}.`; const lt = $('licText'); if (lt && !lt.textContent && typeof AF_NOTICES === 'string') lt.textContent = AF_NOTICES; const ls = $('lgplSize'); if (ls && !ls.textContent && typeof AF_LGPL_ZIP_B64 === 'string') ls.textContent = `(a zip archive, ${(AF_LGPL_ZIP_B64.length * 0.75 / 1e6).toFixed(1)} MB)`; lgplAddress(); showModal('helpModal'); } // (1.39.6: the notices and licence texts of other people's work, embedded by build.js)
 function openKeys() {
   const tools = TOOLS.filter(t => t.key && t.key.length === 1).map(t => [t.key3 ? `${t.key} (3-D: ${t.key3})` : t.key, t.name]);
   $('keysList').innerHTML = [['Tools', tools], ...KEYS].map(([h, rows]) => `<h4>${esc(h)}</h4>` + rows.map(([k, d]) => `<div><span>${esc(d)}</span><kbd>${esc(k)}</kbd></div>`).join('')).join('');
