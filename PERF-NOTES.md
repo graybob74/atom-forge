@@ -2033,6 +2033,71 @@ list). Each fails on cc8a0fd (no exports, no wasmIn; grow: 0 module passes, 0.38
 added), mbdump.js, qeqdump.js. Suites run alone here: t_lint, t_wasm, t_threads (the threaded 3-D list the same as one
 thread's), f_126w, f_125s, the flat and 3-D fingerprints; tools/runtests.sh left to the main session.
 
+## 1.46.0 (released 2026-12-12)
+
+Release: the outside review of 2026-12-12 (Game-review.md, A1–A7) and one more display bug (the owner, 2026-12-12:
+"fix the bugs an outside review found", "don't run the full test suites. Run the tests that matter for each change").
+Each was reproduced first, on 1.45.0, with a check in `tests/f_146.js` (run by t_features; `node tests/f_146.js
+[part …]`): all eight fail on 1.45.0 and pass here. No physics changed: what matter does is as before; these are saving
+and loading, the labels, the placing search and the Measure bar. The whole suite was not run (the owner's word); run on
+this build: `t_lint` (0 errors, the same 25 warnings), `f_146` (all eight parts, in the page), `t_compat` (the old saves
+from 0.50 to 0.64 open, the share code round trip), `f_rp1` and `f_rp2` (the realistic particles, which save and load
+exotic atoms), `f_139` `notices`, `lgplzip` and `limitrow` (the release checks), `t_settings`.
+
+- **A1, Continue could open a much older experiment.** The autosave was not written when its text passed 4.5 million
+  characters (what the browser's page storage holds), and nothing said so: Continue then opened the last autosave that
+  had fitted. Now an autosave too big for the page's storage, or refused there, goes whole into the browser's database
+  (IndexedDB, where My experiments already keeps big setups; its entry `~autosave` is not listed there), and the page's
+  storage keeps a short note in place of the old autosave (what it is, when, 2-D or 3-D), so the main menu, the crash
+  window and Start with → Where I left off name the right one. Continue reads it back from the database (a moment
+  later, as the database answers later); if the newest had not been written when the page closed (the database writes
+  after the page's own storage), the game says which time it carried on from. If the database refuses too, the log
+  says once that the chamber is too big to autosave and to save it under My experiments or as a file.
+  - Test: `f_146` `autosave`: 95,001 argon atoms, 5.42 million characters. 1.45.0: Continue gave 1 atom (the autosave
+    before it); now 95,001.
+- **A2, saving while the walls were squeezing made atoms overlap on reload.** A save kept only where the walls were
+  going (`tw`, `th`, the depth wanted), and the reader put the walls there at once and every atom outside them on the
+  nearest wall. Now the save also keeps where the walls are (`box.cw`, `box.ch`, `d3.cd`), and the reader puts them back
+  there: the squeeze goes on at the walls' own speed. Undo and rewind go through the same reader, so a rewind during a
+  squeeze no longer finishes it at a stroke either. Older saves have no such fields and open as before.
+  - Test: `f_146` `squeeze`: three helium atoms at 31, 37 and 43 Å in a box 90 Å wide heading for 40, flat and 3-D.
+    1.45.0: all three at 20 Å after the reload; now where they were, and after 400 steps the closest pair is 2.7 Å
+    (flat), 3.6 Å (3-D).
+- **A3, a small box grew on every reload.** The reader still forced a box at least 20 Å across and 10 Å deep, from
+  before 1.31 lowered the Lab's smallest box to 5 Å. Now it takes the Lab's own `BOX_MIN` and `BOX_MAX`.
+  - Test: `f_146` `smallbox`. 1.45.0: 5 × 5 Å opened at 20 × 20 (16 times the area), 5 × 5 × 5 Å at 20 × 20 × 10
+    (32 times the volume); now both at 5 Å.
+- **A4, reloading the mass spectrometer halved its field.** The setup starts at 200,000 T, above the 100,000 T a
+  player can set by hand, and the reader held a loaded field to that hand limit. Now a loaded field may be up to
+  2,000,000 T (`B_SAVED_MAX`, ten times the strongest setup); the Lab's own limit is unchanged.
+  - Test: `f_146` `massspec`. 1.45.0: 200,000 T → 100,000 T; now 200,000 T, with its four sources.
+- **A5, in 3-D a particle moving along the depth showed 0 eV.** The hover label and the right-click menu counted only
+  the sideways and vertical motion; Inspect and the engine (`keOf`) count all three. In 3-D both labels now use `keOf`;
+  the flat game's labels are worked out as before.
+  - Test: `f_146` `ke3d`: a proton with 1.00 eV along the depth. 1.45.0: hover and menu 0 eV; now 1.00 eV, as one
+    moving sideways.
+- **A6, a crowded lab lost magnets on reload.** The reader took the first 50 magnets, 50 sources and 200 placed
+  objects and dropped the rest without a word; placing has no limit. Now it takes up to 10,000 of each
+  (`RIG_SAVED_MAX`, only a guard against a broken file), and says in the log if a file held more.
+  - Test: `f_146` `magnets`. 1.45.0: 51 saved, 50 back; now 51.
+- **A7, placing one object in a big empty chamber froze the input.** `placeObject` listed every spot on a grid over the
+  whole box and sorted them before looking at the spot clicked (a million spots in a 5,000 Å box). Now it looks at the
+  spot clicked, then at the grid's spots within 30 steps of it, then at the whole box, each nearest first, stepping the
+  grid exactly as before: the same spot is taken as it was (checked: a click on a crowded spot lands on the same clear
+  spot, to 10⁻⁶ Å, on 1.45.0 and here).
+  - Test: `f_146` `place`: Cellulose (129 atoms) into an empty 5,000 Å box. 1.45.0: 715–771 ms; now 2–4 ms (300 Å box:
+    7–21 ms before, 3–16 now).
+- **The Measure bar stayed as it was at the click** (the owner, 2026-12-12). The bottom bar's distance and angle were
+  written when the third particle was clicked and never again; the label in the picture is drawn every frame. Now the
+  bar follows them four times a second, with the other readouts (`measureBar`). (Water's angle swinging between about
+  102° and 107° is right: the molecule bends as it vibrates.)
+  - Test: `f_146` `measure`. 1.45.0: the bar still read "0.962 Å and 0.962 Å; angle 104.4°" a second later while the
+    picture's label had moved on; now it reads what the label reads.
+- Looked at and left: the Data tab's energy chart counts only sideways and vertical motion in 3-D too, but it is drawn
+  against the curve for exactly that motion (e^−x, two directions), so it is right as it is.
+- Not done: the review's "feature ideas" (not asked for). Not checked by eye: the big autosave in the desktop app
+  (its window's browser keeps the same database; not run here), and the 1.46.0 page on the owner's PC.
+
 ## 1.45.0 (released 2026-12-02; built as 1.44.1)
 
 Release: the licence said correctly, and the source of the LGPL parts carried in the game and handed over from Help.

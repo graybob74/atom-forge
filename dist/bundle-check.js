@@ -41572,7 +41572,7 @@ function buildToolOpts() {
       break;
     case 'measure': {
       const m = R.measure || [];
-      h = `<span class="num">${m.length >= 2 ? measureText() : m.length ? 'now click a second particle' : 'click a particle'}</span><button class="btn small" id="oMeasClr"${m.length ? '' : ' disabled'}>Clear</button><span class="help">Two: distance. Three: the angle at the middle one. Click empty space to restart.</span>`;
+      h = `<span class="num" id="oMeasT">${m.length >= 2 ? measureText() : m.length ? 'now click a second particle' : 'click a particle'}</span><button class="btn small" id="oMeasClr"${m.length ? '' : ' disabled'}>Clear</button><span class="help">Two: distance. Three: the angle at the middle one. Click empty space to restart.</span>`;
       break;
     }
     case 'select': {
@@ -41903,15 +41903,24 @@ function placeObject(spec, x, y) {
   const ps = spawnSpec(spec, clamp(x, -lx, lx), clamp(y, -ly, ly));
   if (!ps.length) return [];
   const skip = new Set(ps), x0 = ps.reduce((s, p) => s + p.x, 0) / ps.length, y0 = ps.reduce((s, p) => s + p.y, 0) / ps.length;
-  const cand = [[0, 0]], st = Math.max(2, Math.min(hx, hy));
-  for (let gx = -lx; gx <= lx + 1e-9; gx += st) for (let gy = -ly; gy <= ly + 1e-9; gy += st) cand.push([gx - x0, gy - y0]);
-  cand.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
-  for (const [dx, dy] of cand) {
-    if (Math.abs(x0 + dx) > lx + 1e-6 || Math.abs(y0 + dy) > ly + 1e-6 || crowdedAt(ps, dx, dy, skip)) continue;
-    for (const p of ps) { p.x += dx; p.y += dy; }
-    W.dirty++;
-    return ps;
-  }
+  // (1.46: the spot clicked first, then the grid's spots within 30 steps of it, then the whole box; nearest first each time,
+  // so the same spot is taken as before. Listing and sorting every spot of a big empty box first took over a second, in
+  // a 5,000 Å box, before the click itself was looked at.)
+  const st = Math.max(2, Math.min(hx, hy)), near = 30 * st;
+  const tryAt = (cand) => {
+    cand.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+    for (const [dx, dy] of cand) {
+      if (Math.abs(x0 + dx) > lx + 1e-6 || Math.abs(y0 + dy) > ly + 1e-6 || crowdedAt(ps, dx, dy, skip)) continue;
+      for (const p of ps) { p.x += dx; p.y += dy; }
+      W.dirty++;
+      return true;
+    }
+    return false;
+  };
+  const grid = (r) => { const c = [[0, 0]]; // (stepped exactly as before, so every spot is the same number to the last bit)
+    for (let gx = -lx; gx <= lx + 1e-9; gx += st) { if (r && Math.abs(gx - x0) > r) continue; for (let gy = -ly; gy <= ly + 1e-9; gy += st) if (!r || Math.hypot(gx - x0, gy - y0) <= r) c.push([gx - x0, gy - y0]); }
+    return c; };
+  if (tryAt([[0, 0]]) || tryAt(grid(near)) || tryAt(grid(0))) return ps;
   // nowhere clear: the box opens up sideways (a free expansion), and the object goes into the new, empty space
   const w0 = W.box.w;
   W.box.w = W.box.tw = w0 + 2 * needW; W.box.h = W.box.th = Math.max(W.box.h, needH);
@@ -42742,7 +42751,7 @@ function updateHover(px, py) {
   R.hover = p;
   const tip = $('tip');
   if (!p) { tip.hidden = true; return; }
-  const ke = p.rad ? p.KE : 0.5 * p.m * (p.vx * p.vx + p.vy * p.vy);
+  const ke = W.d3 && !p.rad ? keOf(p) : p.rad ? p.KE : 0.5 * p.m * (p.vx * p.vx + p.vy * p.vy); // (1.46: with the motion in depth, as Inspect and the engine count it; in 3-D a particle moving along the depth showed 0 eV) (the flat game as before)
   let t1 = '', t2 = '';
   if (p.k === ELEC || p.k === POS) { t1 = p.k === ELEC ? 'Free electron' : 'Positron (antimatter)'; t2 = `KE ${fmtE(ke)}`; }
   else if (p.Z === 0) { t1 = p.anti ? 'Antineutron' : 'Neutron'; t2 = `KE ${fmtE(ke)} · t½ ≈ 10 min`; }
@@ -44309,7 +44318,7 @@ function rigBuild(d) {
 }
 function rigRestore(keep, d) {
   if (keep) for (const k of RIG_KEYS) { if (Array.isArray(W[k]) && Array.isArray(keep[k])) { W[k].length = 0; W[k].push(...keep[k]); } else if (keep[k] !== undefined) W[k] = keep[k]; }
-  if (Array.isArray(d.srcs)) for (const q of d.srcs.slice(0, 50)) {
+  if (Array.isArray(d.srcs)) for (const q of d.srcs.slice(0, RIG_SAVED_MAX)) {
     if (!q || typeof q !== 'object' || !q.spec || typeof q.spec !== 'object' || !SRC_KEYS.slice(0, 2).every(k => Number.isFinite(q[k]))) continue;
     const o = { spec: q.spec, acc: 0 }; for (const k of SRC_KEYS) if (Number.isFinite(q[k])) o[k] = q[k]; if (q.track) o.track = true;
     if (!Number.isFinite(o.ux) || !Number.isFinite(o.uy) || !(o.KE > 0) || !(o.rate > 0)) continue;
@@ -44328,22 +44337,33 @@ function worldToJSON() {
   if (BO.any) for (const [a, b, o] of boWhole()) { const i = ix.get(a), j = ix.get(b); if (i !== undefined && j !== undefined) bonds.push([i, j, o]); } // (continuous bond orders: kept as whole bonds, so the world opens either way)
   // a 3-D world (version 2): its depth, and each particle's z and vz beside the flat fields (to 1e-10: a reload puts each
   // atom back within 1e-9 of where it was in depth); a reader before 1.23 ignores them and opens the world flat
-  const r10 = (v) => Math.round(v * 1e10) / 1e10, d3 = W.d3 ? { depth: W.box.td || W.box.d, Ez: W.Ez || 0, Bax: W.Bax3 || 'z', z: ps.map(p => r10(p.z)), vz: ps.map(p => r10(p.vz)) } : null;
-  return { app: 'Atom Forge', v: d3 ? 2 : 1, title: document.title, saved: new Date().toISOString(), preset: UI.preset, box: { w: W.box.tw, h: W.box.th }, wall: W.wall, nWall: W.nWall, T: W.T, gamma: UI.calm ? UI.calm.g : W.gamma, Bz: W.Bz, Ex: W.Ex, Ey: W.Ey, ...(d3 ? { d3 } : {}),
+  const r10 = (v) => Math.round(v * 1e10) / 1e10, d3 = W.d3 ? { depth: W.box.td || W.box.d, cd: W.box.d, Ez: W.Ez || 0, Bax: W.Bax3 || 'z', z: ps.map(p => r10(p.z)), vz: ps.map(p => r10(p.vz)) } : null;
+  return { app: 'Atom Forge', v: d3 ? 2 : 1, title: document.title, saved: new Date().toISOString(), preset: UI.preset, box: { w: W.box.tw, h: W.box.th, cw: W.box.w, ch: W.box.h }, wall: W.wall, nWall: W.nWall, T: W.T, gamma: UI.calm ? UI.calm.g : W.gamma, Bz: W.Bz, Ex: W.Ex, Ey: W.Ey, ...(d3 ? { d3 } : {}),
     spf: W.slowSet ? W.userSpf : W.simPerFrame, bspf: W.baseSpf || UI.baseSpf || W.simPerFrame, warp: W.preUltra ? W.preUltra.warp : W.warp, minShow: (W.preUltra ? W.preUltra.minShow : W.minShow) | 0, decayOn: W.decayOn, slowmo: W.slowmo, glow: !!W.glow, parts, bonds, ...xmOf(ps), ...musOf(ps), ...isoOf(ps), xa: W.exo.filter(o => !o.dead && !o.xb).map(o => [o.sp, r6(o.x), r6(o.y), r6(o.z || 0), o.KE, r6(o.ux), r6(o.uy), r6(o.uz || 0), o.cyc || 0, o.m !== XP[o.sp].m ? o.m : 0, o.stop ? 1 : 0, ...(o.spin ? [o.spin.slice()] : [])]), /* (a μ⁺'s spin, 1.27) */ /* (every unstable particle, not only muonic hydrogen and (μα)⁺: a placed muon, kaon, hyperon or hypernucleus was lost on saving, and an undo of something else took it away, 1.26; a collider's beams are not saved) */ magnets: W.magnets.map(m => (W.d3 ? { x: m.x, y: m.y, z: m.z || 0, R: m.R, B: m.B } : { x: m.x, y: m.y, R: m.R, B: m.B })), objs: W.objs.map(objToJSON), chips: W.chips.length, exp: expOn(), left: W.parts.filter(p => !p.dead).length - ps.length,
     ...worldExtrasJSON() }; // (the energy books, beam sources and the setup's apparatus, 1.30 bug B5)
 }
+/* (1.46) The strongest field a saved world opens with: the Lab's own limit (100,000 T, typed or on the slider) does not
+   bind a setup, and the mass spectrometer starts at 200,000 T, which a reload halved. Ten times the strongest setup. */
+const B_SAVED_MAX = 2e6;
+/* (1.46) How much placed equipment a world opens with: placing has no limit, so this is only a guard against a broken
+   file, far past anything placed by hand (it was 50 magnets, 50 sources and 200 objects, and the rest went silently). */
+const RIG_SAVED_MAX = 10000;
 function worldFromJSON(d) {
   if (!d || d.app !== 'Atom Forge' || !Array.isArray(d.parts) || !Array.isArray(d.bonds) || !d.box) return 'not an Atom Forge world file';
   if (d.parts.length > MAX_PARTS) return `${d.parts.length.toLocaleString('en-US')} particles: over the limit of ${MAX_PARTS.toLocaleString('en-US')} (Settings → Particle limit)`;
   const num = (v, lo, hi, dflt) => (Number.isFinite(v) ? clamp(v, lo, hi) : dflt);
   if (!REW.restoring) { rewClear(); grClear(); }
   setRunning(false); clearWorld(); const rig = rigBuild(d); UI.preset = typeof d.preset === 'string' ? d.preset : 'empty'; UI.calm = null;
-  W.box.w = W.box.tw = num(d.box.w, 20, 20000, 200); W.box.h = W.box.th = num(d.box.h, 20, 20000, 140); UI.aspect = W.box.th / W.box.tw;
+  // (1.46: down to the Lab's own smallest box, 5 Å since 1.31; this still forced 20 Å, so a small box grew on every reload.
+  // And the walls where they are now (cw, ch, cd) beside where they are going (w, h, depth): a box saved while it was
+  // being squeezed goes on being squeezed. It used to open with its walls already at the end, every atom outside them
+  // moved to the nearest wall, several onto the same spot.)
+  W.box.tw = num(d.box.w, BOX_MIN, BOX_MAX, 200); W.box.th = num(d.box.h, BOX_MIN, BOX_MAX, 140); UI.aspect = W.box.th / W.box.tw;
+  W.box.w = num(d.box.cw, BOX_MIN, BOX_MAX, W.box.tw); W.box.h = num(d.box.ch, BOX_MIN, BOX_MAX, W.box.th); W.box.uw = W.box.uh = 0;
   const d3 = d.d3 && typeof d.d3 === 'object' && Number.isFinite(d.d3.depth) && Array.isArray(d.d3.z) && Array.isArray(d.d3.vz) && d.d3.z.length === d.parts.length ? d.d3 : null; // (a 3-D world: version 2)
-  if (d3) world3d(clamp(d3.depth, 10, 20000)); // (to 2 µm, as the box-size slider goes in 3-D, 1.24)
+  if (d3) { world3d(clamp(d3.depth, BOX_MIN, BOX_MAX)); if (Number.isFinite(d3.cd)) W.box.d = clamp(d3.cd, BOX_MIN, BOX_MAX); } // (to 2 µm, as the box-size slider goes in 3-D, 1.24; from 5 Å and with the walls where they were, 1.46)
   const hd = W.d3 ? W.box.d / 2 : 0;
-  W.wall = ['reflect', 'wrap', 'open'].includes(d.wall) ? d.wall : 'reflect'; W.nWall = ['reflect', 'absorb', 'pass', 'fast'].includes(d.nWall) ? d.nWall : 'reflect'; W.T = num(d.T, 1, 1e9, 300); W.gamma = num(d.gamma, 0, 1, 0.05); W.Bz = num(d.Bz, -1e5, 1e5, 0); W.Ex = num(d.Ex, -50, 50, 0); W.Ey = num(d.Ey, -50, 50, 0);
+  W.wall = ['reflect', 'wrap', 'open'].includes(d.wall) ? d.wall : 'reflect'; W.nWall = ['reflect', 'absorb', 'pass', 'fast'].includes(d.nWall) ? d.nWall : 'reflect'; W.T = num(d.T, 1, 1e9, 300); W.gamma = num(d.gamma, 0, 1, 0.05); W.Bz = num(d.Bz, -B_SAVED_MAX, B_SAVED_MAX, 0); W.Ex = num(d.Ex, -50, 50, 0); W.Ey = num(d.Ey, -50, 50, 0);
   UI.E = Math.hypot(W.Ex, W.Ey); UI.Eang = UI.E ? Math.round(Math.atan2(W.Ey, W.Ex) * 180 / Math.PI) : (UI.Eang || 0); // (the Lab's field figure and direction, from the field)
   W.simPerFrame = num(d.spf, 1e-15, 1000, W.simPerFrame); W.baseSpf = UI.baseSpf = num(d.bspf, 1e-15, 1000, W.simPerFrame); W.warp = num(d.warp, 1e-6, 1e30, 1); W.minShow = [0, 1, 2].includes(d.minShow) ? d.minShow : 0; W.decayOn = d.decayOn !== false; if (typeof d.slowmo === 'boolean') W.slowmo = d.slowmo; W.glow = d.glow === true; // (the setup's own 1×, saved since 1.28.1: before, the speed it was saved at became 1×; a save from before still does)
   ultraHold(); // (the ultra-realistic mode: real decay rates, nothing held, whatever the save had)
@@ -44381,9 +44401,9 @@ function worldFromJSON(d) {
     const m = Number.isFinite(q[9]) && q[9] > 0 ? q[9] : undefined; // (a resonance's own mass, drawn from its width)
     const o = addExo(q[0], clamp(q[1], -hw, hw), clamp(q[2], -hh, hh), Math.max(0, q[4]), q[5], q[6], m, W.d3 ? clamp(q[3], -hd, hd) : 0, W.d3 ? q[7] : 0); o.cyc = q[8] | 0; if (q[10] & 1) o.stop = true; if (Array.isArray(q[11]) && q[11].length === 3 && q[11].every(Number.isFinite)) o.spin = q[11].slice(); // (its spin, 1.27)
   }
-  if (Array.isArray(d.magnets)) for (const m of d.magnets.slice(0, 50)) if (m && Number.isFinite(m.x) && Number.isFinite(m.y) && Number.isFinite(m.B)) { const mm = { x: m.x, y: m.y, R: num(m.R, 1, 1000, 10), B: clamp(m.B, -1e9, 1e9) }; if (W.d3) mm.z = num(m.z, -1e4, 1e4, 0); W.magnets.push(mm); } // (3-D: balls with a depth, 1.24)
+  if (Array.isArray(d.magnets)) for (const m of d.magnets.slice(0, RIG_SAVED_MAX)) if (m && Number.isFinite(m.x) && Number.isFinite(m.y) && Number.isFinite(m.B)) { const mm = { x: m.x, y: m.y, R: num(m.R, 1, 1000, 10), B: clamp(m.B, -1e9, 1e9) }; if (W.d3) mm.z = num(m.z, -1e4, 1e4, 0); W.magnets.push(mm); } // (3-D: balls with a depth, 1.24)
   if (W.d3) { W.Ez = num(d3.Ez, -50, 50, 0); W.Bax3 = ['x', 'y', 'z'].includes(d3.Bax) ? d3.Bax : 'z'; } // (3-D fields, 1.24)
-  if (Array.isArray(d.objs) && !W.d3) for (const o of d.objs.slice(0, 200)) { const ob = objFromJSON(o); if (ob) W.objs.push(ob); }
+  if (Array.isArray(d.objs) && !W.d3) for (const o of d.objs.slice(0, RIG_SAVED_MAX)) { const ob = objFromJSON(o); if (ob) W.objs.push(ob); }
   R.objSel = null;
   rigRestore(rig, d);
   W.dirty++; W.spawned++; W.topo++; W.hist = { t: [], T: [], bath: [] }; R.sel = null; R.msel.clear(); R.oSel.clear();
@@ -44392,6 +44412,8 @@ function worldFromJSON(d) {
   // (made with Experimental physics that is not on now, e.g. after a restart put it back to normal: the world is saved in
   // normal physics' terms, whole bonds and points, so it opens in the physics set now, and says so, 1.23.1)
   const was = d.exp && typeof d.exp === 'object' ? Object.keys(d.exp).filter(k => SET_EXP.includes(k) && d.exp[k] !== SET[k]) : [];
+  const over = ['magnets', 'objs', 'srcs'].filter(k => Array.isArray(d[k]) && d[k].length > RIG_SAVED_MAX); // (1.46: said, not left out silently)
+  if (over.length) log('tool', `Opened the first ${RIG_SAVED_MAX.toLocaleString('en-US')} of each: the file holds more ${over.map(k => ({ magnets: 'magnets', objs: 'placed objects', srcs: 'sources' })[k]).join(' and ')} than that`);
   if (was.length) log('tool', `Saved with Experimental settings that are not on now (${was.map(k => EXP_NAME[k]).join(', ')}): opened with the physics as set (Settings → Experimental to turn them on again)`);
   return { n, nb, skipped: d.parts.length - n };
 }
@@ -46464,7 +46486,7 @@ function frame(now) {
       tf2 = performance.now();
     } catch (err) { console.error(err); crashError(err, 'frame'); }
     if (UI.started) crashTick(now, performance.now() - tf0);
-    if (now - UI.lastUI > (W.parts.length > 100000 ? Math.max(250, 20 * (UI.roCost || 0)) : 250)) { UI.lastUI = now; const t0 = performance.now(); updateReadouts(); ddSync(); if (!$('setModal').hidden) settingsStats(); UI.roCost = performance.now() - t0; } // (four times a second; past 100,000 particles less often where they take long, a twentieth of the time at most: 55 ms at 250,000 atoms, item 127)
+    if (now - UI.lastUI > (W.parts.length > 100000 ? Math.max(250, 20 * (UI.roCost || 0)) : 250)) { UI.lastUI = now; const t0 = performance.now(); updateReadouts(); measureBar(); ddSync(); if (!$('setModal').hidden) settingsStats(); UI.roCost = performance.now() - t0; } // (four times a second; past 100,000 particles less often where they take long, a twentieth of the time at most: 55 ms at 250,000 atoms, item 127)
     if (now - UI.lastPanel > 450) { UI.lastPanel = now; updatePanel(); }
     else if (UI.tab === 'inspect' && UI.running) drawInspectBohr();
     if (UI.tab === 'inspect') qDraw(realDt);
@@ -46555,6 +46577,12 @@ function measureDist(a, b) {
 function measureAngle(a, b, c) {
   if (W.d3) { let u = [a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0)], v = [c.x - b.x, c.y - b.y, (c.z || 0) - (b.z || 0)]; if (W.wall === 'wrap') { u = minImg(...u).slice(0, 3); v = minImg(...v).slice(0, 3); } return Math.acos(clamp((u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v) || 1), -1, 1)) * 180 / Math.PI; }
   let ax = a.x - b.x, ay = a.y - b.y, cx = c.x - b.x, cy = c.y - b.y; if (W.wall === 'wrap') { [ax, ay] = minImg(ax, ay); [cx, cy] = minImg(cx, cy); } return Math.acos(clamp((ax * cx + ay * cy) / (Math.hypot(ax, ay) * Math.hypot(cx, cy) || 1), -1, 1)) * 180 / Math.PI;
+}
+/* (1.46) The bottom bar's distance and angle follow the particles, four times a second, as the label in the picture does
+   every frame: they were written once, on the click, and stayed. */
+function measureBar() {
+  if (UI.tool !== 'measure') return; const el = $('oMeasT'); if (!el) return;
+  const t = measureText(); if (t && el.textContent !== t) el.textContent = t;
 }
 function measureText() {
   const m = (R.measure || []).filter(p => !p.dead); if (m.length < 2) return '';
@@ -47157,20 +47185,44 @@ function undoStep(dir) {
 /* Autosave (Settings → General): the chamber kept as it is every 20 s while it runs and whenever the page is left, for
    Continue in the main menu or Start with → Where I left off. A setup with chips or beams is kept as its name, to start
    afresh. */
+/* (1.46) An autosave too big for the page's storage (its text over 4.5 million characters, or refused there) goes whole
+   into the browser's database, where My experiments already keeps big setups, and the page's storage keeps a short note
+   saying so (what it is, when, 2-D or 3-D) in place of the older autosave. Before, it was simply not written: Continue
+   then opened the last one that had fitted, an older experiment, without a word. */
+const AUTO = { id: '~autosave', max: 4.5e6, big: false, warned: false, seq: 0 };
+function storeTry(k, v) { try { localStorage.setItem('atomforge.' + k, v); return true; } catch (e) { return false; } }
 function autosave() {
   if (!SET.autosave || UI.menu || !UI.started) return;
   try {
     const d = undoOK() ? worldToJSON() : { app: 'Atom Forge', fresh: true, preset: UI.preset };
     d.t = W.t; d.cam = [R.s, R.cx, R.cy]; if (W.d3 && !d.fresh) d.cam3 = cam3Get(); d.preset = UI.preset; d.savedAt = Date.now();
     const txt = JSON.stringify(d);
-    if (txt.length > 4.5e6) return; // (over what browser storage holds: the last one that fitted stays)
-    store('autosave', txt);
+    if (txt.length <= AUTO.max && storeTry('autosave', txt)) { if (AUTO.big) { AUTO.big = false; mineTx('readwrite', st => st.delete(AUTO.id)).catch(() => {}); } }
+    else {
+      storeTry('autosave', JSON.stringify({ app: 'Atom Forge', big: true, fresh: false, preset: d.preset, d3: !!d.d3, savedAt: d.savedAt, chars: txt.length }));
+      AUTO.big = true; const seq = ++AUTO.seq;
+      mineTx('readwrite', st => st.put(Object.assign({ id: AUTO.id }, d))).catch(() => {
+        if (seq !== AUTO.seq || AUTO.warned) return; AUTO.warned = true;
+        log('tool', 'This chamber is too big for the autosave, and the browser would not keep it in its database either: save it under My experiments or as a file before leaving');
+      });
+    }
   } catch (e) { /* (storage full or off) */ }
   optSave();
 }
 function autosaved() { try { const d = JSON.parse(store('autosave') || 'null'); return d && d.app === 'Atom Forge' ? d : null; } catch (e) { return null; } }
-function restoreAutosave() {
-  const d = autosaved(); if (!d) return false;
+/* Put the autosave back; after(ok) is called when it is done (at once, or once a big one has been read from the database). */
+function restoreAutosave(after) {
+  const done = (ok) => { if (after) after(ok); return ok; };
+  const d = autosaved(); if (!d) return done(false);
+  if (!d.big) return done(autosaveApply(d));
+  mineTx('readonly', st => st.get(AUTO.id)).then(b => {
+    const ok = !!b && b.app === 'Atom Forge' && autosaveApply(b);
+    if (ok && b.savedAt < d.savedAt) log('tool', `Carried on from the autosave of ${new Date(b.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}: the newest one had not been written when the page closed`);
+    done(ok);
+  }, () => done(false));
+  return true;
+}
+function autosaveApply(d) {
   if (d.fresh) { if (PRESETS[d.preset]) loadPreset(d.preset); return true; }
   const r = worldFromJSON(d); if (typeof r === 'string') return false;
   speedNormal();
@@ -47493,7 +47545,7 @@ function crashAction(a) {
     log('tool', `Removed ${bad.length} particle${bad.length > 1 ? 's' : ''} with broken numbers`); crashClose(true);
   } else if (a === 'undo') { crashClose(false); undoStep(-1); setRunning(true); }
   else if (a === 'restart') { crashClose(false); loadPreset(UI.preset); }
-  else if (a === 'restore') { crashClose(false); if (UI.menu) hideMainMenu(); if (!restoreAutosave()) log('tool', 'The autosave could not be put back'); }
+  else if (a === 'restore') { crashClose(false); if (UI.menu) hideMainMenu(); restoreAutosave(ok => { if (!ok) log('tool', 'The autosave could not be put back'); }); }
   else if (a === 'fresh') crashClose(run && !UI.menu);
 }
 /* ---- My experiments: named saves, kept in the browser's database (IndexedDB: room for big setups, where the
@@ -47508,7 +47560,7 @@ function mineTx(mode, fn) { return mineDB().then(db => new Promise((ok, no) => {
 function mineSay(t) { const m = $('mineMsg'); if (m) m.textContent = t; }
 function mineRender() {
   mineTx('readonly', st => st.getAll()).then(list => {
-    list = (list || []).sort((a, b) => b.savedAt - a.savedAt);
+    list = (list || []).filter(d => d.id !== AUTO.id).sort((a, b) => b.savedAt - a.savedAt); // (1.46: the big autosave's own entry is not one of them)
     $('mineList').innerHTML = list.length ? list.map(d => `<div class="minerow"><button class="btn small" data-load="${esc(d.id)}">Load</button><span><b>${esc(d.name)}</b><br><span class="note">${esc(new Date(d.savedAt).toLocaleString())} · ${d.fresh ? 'the setup as it starts' : (d.n || 0).toLocaleString('en-US') + ' particles'}${d.preset && PRESETS[d.preset] ? ' · from ' + esc(PRESETS[d.preset].name) : ''}</span></span><button class="btn small danger" data-del="${esc(d.id)}" title="Delete it (a second press)">Delete</button></div>`).join('')
       : '<p class="note">None yet: name the setup in the chamber now and save it.</p>';
   }, () => { $('mineList').innerHTML = '<p class="note">This browser keeps no database here (private window?): saves cannot be kept.</p>'; });
@@ -47709,7 +47761,7 @@ function mmSetups(d3 = false) { // (d3: the 3-D lab's setups; otherwise the flat
 /* The 3-D menu's setups: the six marked d3, as the menu's own buttons. */
 function mmList3() { $('mmList3').innerHTML = Object.entries(PRESETS).filter(([, p]) => p.d3 && p.name).map(([k, p]) => `<button class="btn" data-mmp="${esc(k)}">${esc(p.name)}</button>`).join(''); }
 function mmAction(a) {
-  if (a === 'continue') { hideMainMenu(); if (!restoreAutosave()) loadPreset('empty'); }
+  if (a === 'continue') { hideMainMenu(); restoreAutosave(ok => { if (!ok) loadPreset('empty'); }); }
   else if (a === 'empty') { hideMainMenu(); loadPreset('empty'); syncPresetSelect(); setRunning(true); }
   else if (a === 'setups') mmSetups();
   else if (a === 'lab3d' || a === 'mode3d') { if (!W.d3) mmBg(true); mmView('3d'); }
@@ -47717,7 +47769,7 @@ function mmAction(a) {
   else if (a === 'choose') { if (W.d3) mmBg(false); mmView('choose'); }
   else if (a === 'back') mmView(MMV.v);
   else if (a === 'gallery') $('bGallery').click();
-  else if (a === 'bec') { hideMainMenu(); if (!restoreAutosave()) loadPreset('empty'); openBec(); }
+  else if (a === 'bec') { hideMainMenu(); restoreAutosave(ok => { if (!ok) loadPreset('empty'); openBec(); }); }
   else if (a === 'settings') openSettings();
   else if (a === 'settings3') openSettings('d3');
   else if (a === 'help') openHelp();
@@ -49198,7 +49250,7 @@ let _umo = 0; // (one undo mark per menu: a slider's many steps are one change)
 function undoMarkOnce(what) { if (_umo !== QM.serial) { _umo = QM.serial; undoMark(what); } }
 function qmParticle(p) {
   const atom = p.k === NUC && p.Z > 0, mol = atom && linked(p) ? molecule(p) : null;
-  const ke = p.rad ? p.KE : 0.5 * p.m * (p.vx * p.vx + p.vy * p.vy);
+  const ke = W.d3 && !p.rad ? keOf(p) : p.rad ? p.KE : 0.5 * p.m * (p.vx * p.vx + p.vy * p.vy); // (1.46: with the motion in depth, as the hover label) (the flat game as before)
   let t1, spec = null;
   if (p.k === ELEC || p.k === POS) { t1 = p.k === ELEC ? 'Free electron' : 'Positron'; spec = { kind: p.k === ELEC ? 'e' : 'pos' }; }
   else if (!atom) { t1 = p.anti ? 'Antineutron' : 'Neutron'; spec = p.anti ? SPEC_NBAR : { kind: 'n' }; }
