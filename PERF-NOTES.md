@@ -2042,7 +2042,9 @@ Each was reproduced first, on 1.45.0, with a check in `tests/f_146.js` (run by t
 and loading, the labels, the placing search and the Measure bar. The whole suite was not run (the owner's word); run on
 this build: `t_lint` (0 errors, the same 25 warnings), `f_146` (all eight parts, in the page), `t_compat` (the old saves
 from 0.50 to 0.64 open, the share code round trip), `f_rp1` and `f_rp2` (the realistic particles, which save and load
-exotic atoms), `f_139` `notices`, `lgplzip` and `limitrow` (the release checks), `t_settings`.
+exotic atoms), `f_139` `notices`, `lgplzip` and `limitrow` (the release checks), `t_settings`. Also released on
+Patch (patch.gg/games/graybob/atom-forge), from the staged folder, tag `v1.46.0` (made by the owner on GitHub: this
+session's tag push was refused); Patch had stayed on 1.44.0, so its notes for players took in 1.45.0 too.
 
 - **A1, Continue could open a much older experiment.** The autosave was not written when its text passed 4.5 million
   characters (what the browser's page storage holds), and nothing said so: Continue then opened the last autosave that
