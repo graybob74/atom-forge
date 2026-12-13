@@ -128,7 +128,12 @@ speed readout: on two cores the chain setup can't hold 1× and shows 1/1.3×) ca
    session's trailer, push (this starts the Windows build), give the owner the source zip and the
    `gh run download <run-id> -R graybob74/atom-forge -n atom-forge-windows` command for the new run.
 4. The browser version is published to the owner's artifact link, https://claude.ai/artifact/E6JLUgvbxX999mDzpQmHjE
-   (since 1.35.1, 2026-11-18; the old link NePFVLzTJ6HXiz4DjEvP8G stays on 1.31.0); never overwrite another artifact link.
+   (since 1.35.1, 2026-11-18); never overwrite another artifact link but the one below.
+   The old link, https://claude.ai/artifact/NePFVLzTJ6HXiz4DjEvP8G, is shared with guests from outside the owner's
+   organization and gets each release too since 1.46.0 (the owner, 2026-12-12; it had stayed on 1.31.0). A page that
+   carries the LGPL archive cannot be reviewed for outside sharing, so the guests got an error: that link gets a copy
+   without it, `const AF_LGPL_ZIP_B64 = null` and Help's line saying the source is at the repository (see 1.46.0 in
+   PERF-NOTES). The main link keeps the archive.
    `dist/atom-forge.html` starts at `<title>`: publish it wrapped as the tests load it, `tests/skeleton-head.html` +
    the page + `</body></html>` (tests/browser.js). That head holds `[hidden]{display:none!important}`, which hides
    every closed window: published bare (the file-publishing tool adds nothing), all of them showed at once and the

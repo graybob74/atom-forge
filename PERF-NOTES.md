@@ -2095,6 +2095,14 @@ exotic atoms), `f_139` `notices`, `lgplzip` and `limitrow` (the release checks),
     picture's label had moved on; now it reads what the label reads.
 - Looked at and left: the Data tab's energy chart counts only sideways and vertical motion in 3-D too, but it is drawn
   against the curve for exactly that motion (e^−x, two directions), so it is right as it is.
+- **The old link updated too** (the owner, 2026-12-12: "update all of the artifacts", then "1.46.0 without the
+  archive"). https://claude.ai/artifact/NePFVLzTJ6HXiz4DjEvP8G had stayed on 1.31.0 and is shared with guests from outside
+  the owner's organization. Published as is, 1.46.0 could not be reviewed for that sharing and the guests got an error
+  (most likely the embedded LGPL archive: a page that embeds an archive is not reviewed; it has only 45 pictures, far
+  from the several hundred that also stop a review). So that link has a copy with `const AF_LGPL_ZIP_B64 = null` and
+  Help's line "The source of both … is at github.com/graybob74/atom-forge (folders tools/xtb and gx). This copy of the
+  page leaves out the archive the other copies carry." (9.30 MB, the main page 11.03 MB). Checked in a headless page:
+  it runs, Help reads so, no page errors. No review failure reported after publishing; not seen by a guest.
 - Not done: the review's "feature ideas" (not asked for). Not checked by eye: the big autosave in the desktop app
   (its window's browser keeps the same database; not run here), and the 1.46.0 page on the owner's PC.
 
